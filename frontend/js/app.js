@@ -36,6 +36,7 @@ const state = {
   workspaceRequestSeq: 0,
   tasksRequestSeq: 0,
   detailRequestSeq: 0,
+  sessionRequestSeq: 0,
   taskModalSessionSeq: 0,
   taskModalInitialDueDate: null,
   togglingTaskIds: new Set(),
@@ -46,6 +47,7 @@ const state = {
 };
 
 const el = {
+  topbar: document.getElementById("topbar"),
   brandLink: document.getElementById("brand-link"),
   topbarAnchors: document.getElementById("topbar-anchors"),
   topbarGuest: document.getElementById("topbar-guest"),
@@ -141,6 +143,8 @@ const el = {
 
   detailModal: document.getElementById("detail-modal"),
   detailModalTitle: document.getElementById("detail-modal-title"),
+  detailError: document.getElementById("detail-error"),
+  detailErrorText: document.getElementById("detail-error-text"),
   detailBadges: document.getElementById("detail-badges"),
   detailDescription: document.getElementById("detail-description"),
   detailDates: document.getElementById("detail-dates"),
@@ -187,6 +191,33 @@ function showAuthError(message) {
 
 function hideAuthError() {
   el.authError.hidden = true;
+}
+
+function showDetailError(message) {
+  if (!el.detailError || !el.detailErrorText) {
+    showGlobalError(message);
+    return;
+  }
+  el.detailErrorText.textContent = message;
+  el.detailError.hidden = false;
+}
+
+function hideDetailError() {
+  if (el.detailError) {
+    el.detailError.hidden = true;
+  }
+}
+
+function handleDetailError(err, fallbackMessage = "Произошла ошибка") {
+  if (err && err.status === 401) {
+    handleApiError(err, fallbackMessage);
+    return;
+  }
+  if (!el.detailModal.hidden && el.detailError) {
+    showDetailError(err?.message || fallbackMessage);
+    return;
+  }
+  handleApiError(err, fallbackMessage);
 }
 
 function formatDateRu(isoDate) {
@@ -303,6 +334,9 @@ function updateTopbarMode() {
   const isLoggedIn = Boolean(state.user);
   const onLanding = !isLoggedIn || state.showingShowcase;
 
+  if (el.topbar) {
+    el.topbar.classList.toggle("topbar--authed", isLoggedIn);
+  }
   el.landingView.hidden = !onLanding;
   el.appView.hidden = onLanding;
   el.topbarAnchors.hidden = !onLanding;
@@ -364,6 +398,7 @@ function clearWorkspaceUi() {
     el.taskFormError.hidden = true;
   }
   el.detailModalTitle.textContent = "";
+  hideDetailError();
   el.detailBadges.innerHTML = "";
   el.detailDescription.textContent = "";
   el.detailDates.textContent = "";
@@ -392,10 +427,13 @@ function clearWorkspaceUi() {
 }
 
 function showAuthView(message = "", focusAuth = false) {
+  state.sessionRequestSeq += 1;
   state.user = null;
   state.showingShowcase = true;
   closeAllModals();
   clearWorkspaceUi();
+  if (el.loginForm) el.loginForm.reset();
+  if (el.registerForm) el.registerForm.reset();
   hideGlobalError();
   updateTopbarMode();
   if (message) {
@@ -606,6 +644,30 @@ function renderStats() {
 }
 
 function renderCategories() {
+  let focusedCatKey = null;
+  let focusedZone = null;
+  let focusedIdx = -1;
+  const activeEl = document.activeElement;
+  if (activeEl instanceof HTMLElement && !activeEl.disabled) {
+    if (el.categoryList.contains(activeEl)) {
+      focusedZone = "desk";
+      focusedCatKey = activeEl.dataset.catFocusKey || null;
+      const rowEl = activeEl.closest(".category-list__row");
+      if (rowEl) focusedIdx = Array.prototype.indexOf.call(el.categoryList.children, rowEl);
+    } else if (el.mobileCategoryStrip.contains(activeEl)) {
+      focusedZone = "mob";
+      focusedCatKey = activeEl.dataset.catFocusKey || null;
+      focusedIdx = Array.prototype.indexOf.call(el.mobileCategoryStrip.children, activeEl);
+    } else if (el.mobileCategoryManageList && el.mobileCategoryManageList.contains(activeEl)) {
+      focusedZone = "mob-manage";
+      focusedCatKey = activeEl.dataset.catFocusKey || null;
+      const itemEl = activeEl.closest(".mobile-cat-drawer__item");
+      if (itemEl) {
+        focusedIdx = Array.prototype.indexOf.call(el.mobileCategoryManageList.children, itemEl);
+      }
+    }
+  }
+
   // Desktop sidebar list
   el.categoryList.innerHTML = "";
   const allItem = document.createElement("li");
@@ -614,6 +676,7 @@ function renderCategories() {
   allBtn.type = "button";
   allBtn.className = `category-list__btn ${state.selectedCategoryId === null ? "category-list__btn--all-active" : ""}`;
   allBtn.setAttribute("aria-pressed", String(state.selectedCategoryId === null));
+  allBtn.dataset.catFocusKey = "desk:all";
   allBtn.textContent = "Все категории";
   allBtn.addEventListener("click", () => {
     state.selectedCategoryId = null;
@@ -634,6 +697,7 @@ function renderCategories() {
   allPill.type = "button";
   allPill.className = `cat-pill ${state.selectedCategoryId === null ? "cat-pill--active" : ""}`;
   allPill.setAttribute("aria-pressed", String(state.selectedCategoryId === null));
+  allPill.dataset.catFocusKey = "mob:all";
   allPill.textContent = "Все";
   allPill.addEventListener("click", () => {
     state.selectedCategoryId = null;
@@ -652,6 +716,7 @@ function renderCategories() {
     btn.type = "button";
     btn.className = `category-list__btn ${state.selectedCategoryId === cat.id ? "category-list__btn--active" : ""}`;
     btn.setAttribute("aria-pressed", String(state.selectedCategoryId === cat.id));
+    btn.dataset.catFocusKey = `desk:cat:${cat.id}`;
 
     const dot = document.createElement("span");
     dot.className = "category-list__dot";
@@ -674,6 +739,7 @@ function renderCategories() {
     const delBtn = document.createElement("button");
     delBtn.type = "button";
     delBtn.className = "icon-btn icon-btn--quiet";
+    delBtn.dataset.catFocusKey = `desk:del:${cat.id}`;
     delBtn.textContent = "×";
     delBtn.setAttribute("aria-label", `Удалить категорию ${cat.name}`);
     delBtn.addEventListener("click", () => handleDeleteCategory(cat));
@@ -687,6 +753,7 @@ function renderCategories() {
     pill.type = "button";
     pill.className = `cat-pill ${state.selectedCategoryId === cat.id ? "cat-pill--active" : ""}`;
     pill.setAttribute("aria-pressed", String(state.selectedCategoryId === cat.id));
+    pill.dataset.catFocusKey = `mob:cat:${cat.id}`;
     const pDot = document.createElement("span");
     pDot.className = "category-list__dot";
     pDot.style.backgroundColor = cat.color;
@@ -714,6 +781,7 @@ function renderCategories() {
       const mDel = document.createElement("button");
       mDel.type = "button";
       mDel.className = "icon-btn icon-btn--quiet mobile-cat-drawer__del";
+      mDel.dataset.catFocusKey = `mob:del:${cat.id}`;
       mDel.textContent = "×";
       mDel.setAttribute("aria-label", `Удалить категорию ${cat.name}`);
       mDel.addEventListener("click", () => handleDeleteCategory(cat));
@@ -743,6 +811,48 @@ function renderCategories() {
   const activeMobilePill = el.mobileCategoryStrip.querySelector(".cat-pill--active");
   if (activeMobilePill && typeof activeMobilePill.scrollIntoView === "function") {
     activeMobilePill.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
+  if (focusedZone && !el.appView.hidden && !getTopOpenModal()) {
+    const container =
+      focusedZone === "desk"
+        ? el.categoryList
+        : focusedZone === "mob"
+          ? el.mobileCategoryStrip
+          : el.mobileCategoryManageList;
+    if (container) {
+      const exact = focusedCatKey
+        ? container.querySelector(`[data-cat-focus-key="${focusedCatKey}"]`)
+        : null;
+      if (exact && !exact.disabled) {
+        exact.focus({ preventScroll: true });
+      } else if (focusedZone === "desk") {
+        const isDel = Boolean(focusedCatKey && focusedCatKey.startsWith("desk:del:"));
+        const candidates = isDel
+          ? container.querySelectorAll('[data-cat-focus-key^="desk:del:"]:not([disabled])')
+          : container.querySelectorAll(".category-list__btn:not([disabled])");
+        if (candidates.length > 0) {
+          const idx = Math.max(0, Math.min(isDel ? focusedIdx - 1 : focusedIdx, candidates.length - 1));
+          candidates[idx].focus({ preventScroll: true });
+        } else {
+          allBtn.focus({ preventScroll: true });
+        }
+      } else if (focusedZone === "mob") {
+        const pills = container.querySelectorAll(".cat-pill:not([disabled])");
+        if (pills.length > 0) {
+          const idx = Math.max(0, Math.min(focusedIdx, pills.length - 1));
+          pills[idx].focus({ preventScroll: true });
+        }
+      } else if (focusedZone === "mob-manage") {
+        const delBtns = container.querySelectorAll(".mobile-cat-drawer__del:not([disabled])");
+        if (delBtns.length > 0) {
+          const idx = Math.max(0, Math.min(focusedIdx, delBtns.length - 1));
+          delBtns[idx].focus({ preventScroll: true });
+        } else if (el.mobileCategoryName && !el.mobileCatDrawer.hidden) {
+          el.mobileCategoryName.focus({ preventScroll: true });
+        }
+      }
+    }
   }
 }
 
@@ -1089,6 +1199,9 @@ async function handleToggleTask(taskId, checkboxEl = null) {
 
   let toggledOk = false;
   try {
+    if (!el.detailModal.hidden && state.activeDetailTaskId === taskId) {
+      hideDetailError();
+    }
     await api.toggleTask(taskId);
     toggledOk = true;
     await loadTasks();
@@ -1099,7 +1212,11 @@ async function handleToggleTask(taskId, checkboxEl = null) {
     if (checkboxEl && !toggledOk) {
       checkboxEl.checked = !checkboxEl.checked;
     }
-    handleApiError(err, "Не удалось обновить статус задачи");
+    if (!el.detailModal.hidden && state.activeDetailTaskId === taskId) {
+      handleDetailError(err, "Не удалось обновить статус задачи");
+    } else {
+      handleApiError(err, "Не удалось обновить статус задачи");
+    }
   } finally {
     state.togglingTaskIds.delete(taskId);
     if (checkboxEl && checkboxEl.isConnected) {
@@ -1210,6 +1327,7 @@ async function renderDetailTask(taskId, expectedSeq = null) {
     return false;
   }
   state.activeDetailTaskId = task.id;
+  hideDetailError();
   el.detailModalTitle.textContent = task.title;
 
   el.detailBadges.innerHTML = "";
@@ -1276,6 +1394,7 @@ async function renderDetailTask(taskId, expectedSeq = null) {
           let toggledSubOk = false;
           let rebuilt = null;
           try {
+            hideDetailError();
             await api.toggleSubtask(sub.id);
             toggledSubOk = true;
             if (state.activeDetailTaskId === task.id && !el.detailModal.hidden) {
@@ -1289,7 +1408,7 @@ async function renderDetailTask(taskId, expectedSeq = null) {
             if (!toggledSubOk) {
               cbEl.checked = !cbEl.checked;
             }
-            handleApiError(err, "Не удалось обновить подзадачу");
+            handleDetailError(err, "Не удалось обновить подзадачу");
           } finally {
             if (cbEl.isConnected) {
               cbEl.disabled = false;
@@ -1337,13 +1456,14 @@ async function renderDetailTask(taskId, expectedSeq = null) {
         delBtn.disabled = true;
         let renderedAfterDelete = false;
         try {
+          hideDetailError();
           await api.deleteSubtask(sub.id);
           if (state.activeDetailTaskId === task.id && !el.detailModal.hidden) {
             renderedAfterDelete = await renderDetailTask(task.id);
           }
           await loadTasks();
         } catch (err) {
-          handleApiError(err, "Не удалось удалить подзадачу");
+          handleDetailError(err, "Не удалось удалить подзадачу");
         } finally {
           if (delBtn.isConnected) {
             delBtn.disabled = false;
@@ -1396,6 +1516,7 @@ async function renderDetailTask(taskId, expectedSeq = null) {
 }
 
 async function openDetailModal(taskId) {
+  hideDetailError();
   el.newSubtaskTitle.value = "";
   const requestSeq = ++state.detailRequestSeq;
   try {
@@ -1421,8 +1542,11 @@ async function enterDemoWorkspace() {
   }
   try {
     const result = await api.login({ login: "demo_user", password: "demo" });
+    state.sessionRequestSeq += 1;
     api.setToken(result.access_token);
     state.user = result.user;
+    if (el.loginForm) el.loginForm.reset();
+    if (el.registerForm) el.registerForm.reset();
     showAppView();
     showToast("Открыт интерактивный демо-режим");
     await loadWorkspace();
@@ -1522,8 +1646,11 @@ function bindEvents() {
     if (el.loginSubmitBtn) el.loginSubmitBtn.disabled = true;
     try {
       const result = await api.login({ login, password });
+      state.sessionRequestSeq += 1;
       api.setToken(result.access_token);
       state.user = result.user;
+      el.loginForm.reset();
+      el.registerForm.reset();
       showAppView();
       await loadWorkspace();
     } catch (err) {
@@ -1556,8 +1683,11 @@ function bindEvents() {
     if (el.registerSubmitBtn) el.registerSubmitBtn.disabled = true;
     try {
       const result = await api.register({ username, email, password });
+      state.sessionRequestSeq += 1;
       api.setToken(result.access_token);
       state.user = result.user;
+      el.loginForm.reset();
+      el.registerForm.reset();
       showAppView();
       showToast("Учётная запись создана");
       await loadWorkspace();
@@ -1627,6 +1757,7 @@ function bindEvents() {
     if (!title || !targetTaskId) return;
     if (el.subtaskSubmitBtn) el.subtaskSubmitBtn.disabled = true;
     try {
+      hideDetailError();
       await api.createSubtask(targetTaskId, title);
       el.newSubtaskTitle.value = "";
       if (state.activeDetailTaskId === targetTaskId && !el.detailModal.hidden) {
@@ -1634,7 +1765,7 @@ function bindEvents() {
       }
       await loadTasks();
     } catch (err) {
-      handleApiError(err, "Не удалось добавить подзадачу");
+      handleDetailError(err, "Не удалось добавить подзадачу");
     } finally {
       if (el.subtaskSubmitBtn) el.subtaskSubmitBtn.disabled = false;
     }
@@ -1660,8 +1791,12 @@ function bindEvents() {
   });
 
   el.btnResetFilters.addEventListener("click", () => {
+    const hadFocus = document.activeElement === el.btnResetFilters;
     resetFilters();
     renderCategories();
+    if (hadFocus && el.filterSearch) {
+      el.filterSearch.focus({ preventScroll: true });
+    }
     loadTasks();
   });
 
@@ -1781,16 +1916,23 @@ function bindEvents() {
     }
   });
   window.addEventListener("storage", (event) => {
-    if (event.key !== "task_planner_jwt" && event.key !== "task_planner_ghpages_token") {
+    if (
+      event.key !== null &&
+      event.key !== "task_planner_jwt" &&
+      event.key !== "task_planner_ghpages_token"
+    ) {
       return;
     }
-    if (!event.newValue) {
+    const currentToken = api.getToken();
+    if (!currentToken || (event.key !== null && !event.newValue)) {
       resetFilters();
       closeAllModals();
       showAuthView();
-    } else if (event.newValue !== event.oldValue) {
+    } else if (event.key === null || event.newValue !== event.oldValue) {
+      state.user = null;
       resetFilters();
       closeAllModals();
+      clearWorkspaceUi();
       initSession();
     }
   });
@@ -1821,18 +1963,28 @@ async function initSession() {
     return;
   }
 
+  const sessionSeq = ++state.sessionRequestSeq;
   hideGlobalError();
   try {
-    state.user = await api.getMe();
+    const me = await api.getMe();
+    if (sessionSeq !== state.sessionRequestSeq || api.getToken() !== token) {
+      return;
+    }
+    state.user = me;
     showAppView();
     await loadWorkspace();
   } catch (err) {
+    if (sessionSeq !== state.sessionRequestSeq || api.getToken() !== token) {
+      return;
+    }
     if (err && err.status === 401) {
       api.setToken(null);
       showAuthView("Сессия истекла. Пожалуйста, войдите снова.", true);
       return;
     }
     // Preserve token on transient server/network error so Retry recovers cleanly
+    state.user = null;
+    clearWorkspaceUi();
     state.showingShowcase = true;
     updateTopbarMode();
     showGlobalError(

@@ -1101,24 +1101,33 @@ const api = {
       throw new ApiError("Пароль превышает допустимую длину (72 байта в UTF-8)", 422);
     }
 
-    const store = _loadStore();
+    const preStore = _loadStore();
     const uLower = username.toLowerCase();
-    const duplicate = store.users.some(
-      (u) =>
-        u.username.toLowerCase() === uLower ||
-        u.email.toLowerCase() === uLower ||
-        u.username.toLowerCase() === email ||
-        u.email.toLowerCase() === email
-    );
-    if (duplicate) {
+    const isDuplicate = (s) =>
+      s.users.some(
+        (u) =>
+          u.username.toLowerCase() === uLower ||
+          u.email.toLowerCase() === uLower ||
+          u.username.toLowerCase() === email ||
+          u.email.toLowerCase() === email
+      );
+    if (isDuplicate(preStore)) {
+      throw new ApiError("Пользователь с таким именем или email уже существует", 409);
+    }
+
+    const passwordHash = await _hashDemoPassword(password);
+    // Re-read store after async PBKDF2 to avoid overwriting concurrent cross-tab writes
+    const store = _loadStore();
+    if (isDuplicate(store)) {
       throw new ApiError("Пользователь с таким именем или email уже существует", 409);
     }
 
     const nowIso = new Date().toISOString();
-    const passwordHash = await _hashDemoPassword(password);
     const prevNextId = store.nextId;
     const prevUsersLen = store.users.length;
     const prevCatsLen = store.categories.length;
+    const prevMemoryStore = _memoryStore;
+    const prevMemoryAuthoritative = _memoryAuthoritative;
 
     const newUser = {
       id: store.nextId++,
@@ -1141,6 +1150,8 @@ const api = {
       store.nextId = prevNextId;
       store.users.length = prevUsersLen;
       store.categories.length = prevCatsLen;
+      _memoryStore = prevMemoryStore;
+      _memoryAuthoritative = prevMemoryAuthoritative;
       throw new ApiError(
         "Не удалось сохранить профиль: хранилище браузера недоступно или переполнено",
         507

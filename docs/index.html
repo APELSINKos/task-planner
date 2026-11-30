@@ -428,7 +428,7 @@
               </div>
             </div>
 
-            <div class="sandbox-board" id="sandbox-board" aria-label="Интерактивный пример списка задач">
+            <div class="sandbox-board" id="sandbox-board" role="region" aria-label="Интерактивный пример списка задач">
               <div class="sandbox-board__filters" role="group" aria-label="Фильтр примеров по категории" id="sandbox-filters">
                 <button type="button" class="sandbox-pill sandbox-pill--active" data-sandbox-cat="all" aria-pressed="true">Все</button>
                 <button type="button" class="sandbox-pill" data-sandbox-cat="Практика" aria-pressed="false">Практика</button>
@@ -1002,6 +1002,9 @@
       </div>
 
       <div class="modal__body detail-body">
+        <div class="alert alert--error" id="detail-error" role="alert" hidden>
+          <p class="alert__text" id="detail-error-text"></p>
+        </div>
         <div class="detail-meta" id="detail-badges"></div>
         <p class="detail-description" id="detail-description"></p>
         <p class="detail-dates" id="detail-dates"></p>

@@ -1,6 +1,6 @@
 /* Lightweight PWA service worker: caches static shell and fonts, passes API traffic directly to network. */
 const CACHE_PREFIX = "task-planner-shell-";
-const CACHE_NAME = `${CACHE_PREFIX}v12`;
+const CACHE_NAME = `${CACHE_PREFIX}v13`;
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -72,17 +72,13 @@ self.addEventListener("fetch", (event) => {
           }
           return response;
         })
-        .catch(
-          () =>
-            new Response("", {
-              status: 200,
-              headers: {
-                "Content-Type":
-                  url.hostname === "fonts.googleapis.com"
-                    ? "text/css; charset=utf-8"
-                    : "application/octet-stream",
-              },
-            })
+        .catch(() =>
+          url.hostname === "fonts.googleapis.com"
+            ? new Response("", {
+                status: 200,
+                headers: { "Content-Type": "text/css; charset=utf-8" },
+              })
+            : new Response("", { status: 503 })
         );
     });
     event.waitUntil(fontResponsePromise.then(() => fontCacheWrite, () => {}));
