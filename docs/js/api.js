@@ -686,6 +686,19 @@ function _saveStore(store) {
   return res.ok;
 }
 
+function _commitStoreOrThrow(store, rollback, errorMessage = "Не удалось сохранить изменения: хранилище браузера недоступно или переполнено") {
+  const prevMemoryStore = _memoryStore;
+  const prevMemoryAuthoritative = _memoryAuthoritative;
+  if (!_saveStore(store)) {
+    if (typeof rollback === "function") {
+      rollback();
+    }
+    _memoryStore = prevMemoryStore;
+    _memoryAuthoritative = prevMemoryAuthoritative;
+    throw new ApiError(errorMessage, 507);
+  }
+}
+
 function _syncSeedDatesIfNeeded(store, now = new Date(), { persist = true } = {}) {
   const today = _localIsoDate(0, now);
   let changed = false;
@@ -1229,6 +1242,8 @@ const api = {
     ) {
       throw new ApiError("Категория с таким названием уже существует", 409);
     }
+    const prevNextId = store.nextId;
+    const prevLen = store.categories.length;
     const cat = {
       id: store.nextId++,
       user_id: user.id,
@@ -1237,7 +1252,48 @@ const api = {
       created_at: new Date().toISOString(),
     };
     store.categories.push(cat);
-    _saveStore(store);
+    _commitStoreOrThrow(store, () => {
+      store.nextId = prevNextId;
+      store.categories.length = prevLen;
+    });
+    return _publicCategory(cat);
+  },
+
+  async updateCategory(categoryId, data) {
+    const store = _loadStore();
+    const user = _requireCurrentUser(store);
+    const cat = store.categories.find((c) => c.id === categoryId && c.user_id === user.id);
+    if (!cat) {
+      throw new ApiError("Категория не найдена", 404);
+    }
+
+    const nextName = data.name !== undefined ? (data.name || "").trim() : cat.name;
+    const nextColor = data.color !== undefined ? (data.color || "").trim().toLowerCase() : cat.color;
+    if (!nextName || nextName.length > 60) {
+      throw new ApiError("Поле «Название категории» должно содержать от 1 до 60 символов", 422);
+    }
+    if (!DEMO_HEX_COLOR_RE.test(nextColor)) {
+      throw new ApiError("Цвет должен быть в HEX-формате, например #2563eb", 422);
+    }
+    if (
+      store.categories.some(
+        (c) =>
+          c.user_id === user.id &&
+          c.id !== categoryId &&
+          c.name.toLowerCase() === nextName.toLowerCase()
+      )
+    ) {
+      throw new ApiError("Категория с таким названием уже существует", 409);
+    }
+
+    const prevName = cat.name;
+    const prevColor = cat.color;
+    cat.name = nextName;
+    cat.color = nextColor;
+    _commitStoreOrThrow(store, () => {
+      cat.name = prevName;
+      cat.color = prevColor;
+    });
     return _publicCategory(cat);
   },
 
@@ -1248,15 +1304,22 @@ const api = {
     if (!exists) {
       throw new ApiError("Категория не найдена", 404);
     }
+    const prevCats = store.categories.slice();
+    const affectedTasks = store.tasks.filter(
+      (t) => t.user_id === user.id && t.category_id === categoryId
+    );
     store.categories = store.categories.filter(
       (c) => !(c.id === categoryId && c.user_id === user.id)
     );
-    store.tasks.forEach((t) => {
-      if (t.user_id === user.id && t.category_id === categoryId) {
-        t.category_id = null;
-      }
+    affectedTasks.forEach((t) => {
+      t.category_id = null;
     });
-    _saveStore(store);
+    _commitStoreOrThrow(store, () => {
+      store.categories = prevCats;
+      affectedTasks.forEach((t) => {
+        t.category_id = categoryId;
+      });
+    });
     return null;
   },
 
@@ -1287,6 +1350,9 @@ const api = {
     if (params.completed !== undefined && params.completed !== null) {
       tasks = tasks.filter((t) => t.is_completed === params.completed);
     }
+    if (params.overdue !== undefined && params.overdue !== null) {
+      tasks = tasks.filter((t) => t.is_overdue === Boolean(params.overdue));
+    }
     if (params.status) {
       tasks = tasks.filter((t) => t.status === params.status);
     }
@@ -1314,8 +1380,16 @@ const api = {
         const diff = (a.due_date || "9999-99-99").localeCompare(b.due_date || "9999-99-99");
         if (diff !== 0) return diff;
       }
-      return b.created_at.localeCompare(a.created_at);
+      const createdDiff = b.created_at.localeCompare(a.created_at);
+      return createdDiff !== 0 ? createdDiff : b.id - a.id;
     });
+    const offset = Number.isInteger(params.offset) && params.offset > 0 ? params.offset : 0;
+    if (offset > 0) {
+      tasks = tasks.slice(offset);
+    }
+    if (Number.isInteger(params.limit) && params.limit > 0) {
+      tasks = tasks.slice(0, params.limit);
+    }
     return tasks;
   },
 
@@ -1351,6 +1425,7 @@ const api = {
     }
     const nowIso = new Date().toISOString();
     const status = data.status || "todo";
+    const prevNextId = store.nextId;
     const task = {
       id: store.nextId++,
       user_id: user.id,
@@ -1366,7 +1441,10 @@ const api = {
       subtasks: [],
     };
     store.tasks.unshift(task);
-    _saveStore(store);
+    _commitStoreOrThrow(store, () => {
+      store.nextId = prevNextId;
+      store.tasks.shift();
+    });
     return _hydrateTask(store, task);
   },
 
@@ -1380,7 +1458,19 @@ const api = {
     if (nextDue !== null && !_isValidIsoDateString(nextDue)) {
       throw new ApiError("Укажите корректную дату срока выполнения", 422);
     }
-    const nextTitle = data.title !== undefined ? data.title.trim() : task.title;
+    if (data.title === null) {
+      throw new ApiError("Поле «Название задачи» не может быть null", 422);
+    }
+    if (data.priority === null) {
+      throw new ApiError("Поле «Приоритет» не может быть null", 422);
+    }
+    if (data.status === null) {
+      throw new ApiError("Поле «Статус» не может быть null", 422);
+    }
+    if (data.is_completed === null) {
+      throw new ApiError("Поле «Флаг выполнения» не может быть null", 422);
+    }
+    const nextTitle = data.title !== undefined ? String(data.title).trim() : task.title;
     if (!nextTitle || nextTitle.length > 200) {
       throw new ApiError("Поле «Название задачи» должно содержать от 1 до 200 символов", 422);
     }
@@ -1401,6 +1491,7 @@ const api = {
       throw new ApiError("Указанная категория не найдена", 404);
     }
 
+    const snapshot = { ...task };
     if (nextDue !== task.due_date && typeof task.seedOffsetDays === "number") {
       task.seedDueCustomized = true;
     }
@@ -1417,7 +1508,7 @@ const api = {
       updated_at: new Date().toISOString(),
       userModified: true,
     });
-    _saveStore(store);
+    _commitStoreOrThrow(store, () => Object.assign(task, snapshot));
     return _hydrateTask(store, task);
   },
 
@@ -1426,11 +1517,17 @@ const api = {
     const user = _requireCurrentUser(store);
     const task = store.tasks.find((t) => t.id === taskId && t.user_id === user.id);
     if (!task) throw new ApiError("Задача не найдена", 404);
+    const snapshot = {
+      is_completed: task.is_completed,
+      status: task.status,
+      updated_at: task.updated_at,
+      userModified: task.userModified,
+    };
     task.is_completed = !task.is_completed;
     task.status = task.is_completed ? "done" : "todo";
     task.updated_at = new Date().toISOString();
     task.userModified = true;
-    _saveStore(store);
+    _commitStoreOrThrow(store, () => Object.assign(task, snapshot));
     return _hydrateTask(store, task);
   },
 
@@ -1439,8 +1536,11 @@ const api = {
     const user = _requireCurrentUser(store);
     const exists = store.tasks.some((t) => t.id === taskId && t.user_id === user.id);
     if (!exists) throw new ApiError("Задача не найдена", 404);
+    const prevTasks = store.tasks.slice();
     store.tasks = store.tasks.filter((t) => !(t.id === taskId && t.user_id === user.id));
-    _saveStore(store);
+    _commitStoreOrThrow(store, () => {
+      store.tasks = prevTasks;
+    });
     return null;
   },
 
@@ -1453,6 +1553,8 @@ const api = {
     const user = _requireCurrentUser(store);
     const task = store.tasks.find((t) => t.id === taskId && t.user_id === user.id);
     if (!task) throw new ApiError("Задача не найдена", 404);
+    const prevNextId = store.nextId;
+    const prevLen = task.subtasks.length;
     const sub = {
       id: store.nextId++,
       task_id: taskId,
@@ -1461,7 +1563,10 @@ const api = {
       created_at: new Date().toISOString(),
     };
     task.subtasks.push(sub);
-    _saveStore(store);
+    _commitStoreOrThrow(store, () => {
+      store.nextId = prevNextId;
+      task.subtasks.length = prevLen;
+    });
     return _publicSubtask(sub);
   },
 
@@ -1472,8 +1577,11 @@ const api = {
       if (task.user_id !== user.id) continue;
       const sub = task.subtasks.find((s) => s.id === subtaskId);
       if (sub) {
+        const prevCompleted = sub.is_completed;
         sub.is_completed = !sub.is_completed;
-        _saveStore(store);
+        _commitStoreOrThrow(store, () => {
+          sub.is_completed = prevCompleted;
+        });
         return _publicSubtask(sub);
       }
     }
@@ -1487,8 +1595,10 @@ const api = {
       if (task.user_id !== user.id) continue;
       const idx = task.subtasks.findIndex((s) => s.id === subtaskId);
       if (idx !== -1) {
-        task.subtasks.splice(idx, 1);
-        _saveStore(store);
+        const [removed] = task.subtasks.splice(idx, 1);
+        _commitStoreOrThrow(store, () => {
+          task.subtasks.splice(idx, 0, removed);
+        });
         return null;
       }
     }

@@ -1,9 +1,11 @@
 /* Lightweight PWA service worker: caches static shell and fonts, passes API traffic directly to network. */
 const CACHE_PREFIX = "task-planner-shell-";
-const CACHE_NAME = `${CACHE_PREFIX}v13`;
+const CACHE_NAME = `${CACHE_PREFIX}v15`;
 const SHELL_ASSETS = [
   "./",
   "./index.html",
+  "./about/",
+  "./about/index.html",
   "./css/styles.css",
   "./js/api.js",
   "./js/motion.js",
@@ -40,7 +42,7 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") {
+  if (event.request.method !== "GET" || event.request.headers.has("authorization")) {
     return;
   }
 
@@ -57,7 +59,10 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com") {
+  if (
+    url.protocol === "https:" &&
+    (url.hostname === "fonts.googleapis.com" || url.hostname === "fonts.gstatic.com")
+  ) {
     let fontCacheWrite = Promise.resolve();
     const fontResponsePromise = caches.match(event.request).then((cached) => {
       if (cached) return cached;
@@ -113,6 +118,17 @@ self.addEventListener("fetch", (event) => {
       const direct = await caches.match(event.request);
       if (direct) return direct;
       if (event.request.mode === "navigate") {
+        if (url.pathname.endsWith("/about")) {
+          return Response.redirect(`${url.pathname}/${url.search}${url.hash}`, 301);
+        }
+        if (
+          url.pathname.endsWith("/about/") ||
+          url.pathname.endsWith("/about/index.html")
+        ) {
+          const aboutFallback =
+            (await caches.match("./about/index.html")) || (await caches.match("./about/"));
+          if (aboutFallback) return aboutFallback;
+        }
         const fallback = (await caches.match("./index.html")) || (await caches.match("./"));
         if (fallback) return fallback;
       }

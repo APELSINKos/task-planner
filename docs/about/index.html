@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Александр Ковалев — тимлид и разработчик веб-приложения «Планировщик задач». Стек, архитектура, этапы разработки и ссылки на проект.">
+  <meta name="theme-color" content="#0b6a55">
+  <meta property="og:type" content="profile">
+  <meta property="og:title" content="О разработчике — Александр Ковалев | Планировщик задач">
+  <meta property="og:description" content="Тимлид и разработчик. FastAPI, PostgreSQL 16, нативный ES6+, WCAG 2.0 AA, PWA и Docker Compose.">
+  <meta property="og:url" content="https://apelsinkos.github.io/task-planner/about/">
+  <meta property="og:image" content="https://apelsinkos.github.io/task-planner/icons/og-preview.png">
+  <title>О разработчике — Планировщик задач</title>
+  <link rel="icon" href="../icons/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("task_planner_theme");
+        var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var theme = saved === "dark" || saved === "light" ? saved : (prefersDark ? "dark" : "light");
+        if (theme === "dark") {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="../css/styles.css">
+</head>
+<body class="page">
+  <a class="skip-link" href="#main-content">Перейти к основному содержимому</a>
+
+  <header class="topbar" id="topbar">
+    <div class="topbar__progress" aria-hidden="true">
+      <div class="topbar__progress-fill" id="scroll-progress-fill"></div>
+    </div>
+    <div class="container topbar__inner">
+      <a class="topbar__brand" href="../" id="brand-link">
+        <img
+          class="topbar__logo"
+          src="../icons/favicon.svg"
+          alt="Логотип приложения Планировщик задач"
+          width="32"
+          height="32"
+        >
+        <span class="topbar__wordmark">Планировщик<span class="topbar__wordmark-ext"> задач</span></span>
+      </a>
+
+      <nav class="topbar__anchors" aria-label="Разделы визитки">
+        <a class="topbar__link" href="#stack">Стек</a>
+        <a class="topbar__link" href="#architecture">Архитектура</a>
+        <a class="topbar__link" href="#roadmap">Этапы</a>
+      </nav>
+
+      <div class="topbar__controls">
+        <button
+          type="button"
+          class="icon-btn icon-btn--quiet"
+          id="btn-theme-toggle"
+          aria-label="Переключить цветовую тему"
+          title="Переключить тему"
+        >
+          <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+
+        <nav class="topbar__guest" aria-label="Навигация">
+          <a class="btn btn--primary btn--compact" href="../">К планировщику</a>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main class="main" id="main-content">
+    <!-- Asymmetric Editorial Developer Profile Hero -->
+    <section class="about-hero" aria-labelledby="about-title">
+      <div class="container">
+        <div class="about-hero__grid">
+          <div class="about-hero__copy">
+            <a class="about-back" href="../">
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12.5 5L7.5 10l5 5"/>
+              </svg>
+              <span>Вернуться в планировщик</span>
+            </a>
+
+            <h1 class="about-hero__title" id="about-title">Александр Ковалев</h1>
+            <p class="about-hero__role">Тимлид, разработчик · <code>@APELSINKos</code></p>
+            <p class="about-hero__lead">
+              Студент 3 курса РТУ МИРЭА (Институт информационных технологий, кафедра МОСИТ,
+              группа ИКБО-63-24, направление 09.03.04 «Программная инженерия»). Проектирую
+              и собираю клиент-серверные веб-приложения целиком — от реляционной базы в 3НФ
+              и REST API до адаптивного интерфейса и воспроизводимой сборки в Docker Compose.
+            </p>
+
+            <div class="about-hero__actions">
+              <a class="btn btn--primary btn--lg" href="../">Открыть приложение</a>
+              <a
+                class="btn btn--secondary btn--lg"
+                href="https://github.com/APELSINKos/task-planner"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Репозиторий GitHub
+              </a>
+            </div>
+          </div>
+
+          <!-- Tool-Grade Spec Card -->
+          <aside class="about-spec spotlight-card" aria-label="Паспорт разработчика и проекта">
+            <div class="about-spec__bar">
+              <span class="about-spec__dots" aria-hidden="true"><span></span><span></span><span></span></span>
+              <span class="about-spec__file">profile.spec</span>
+              <span class="about-spec__status">
+                <span class="about-spec__pulse" aria-hidden="true"></span>
+                <span>v1.0.0</span>
+              </span>
+            </div>
+
+            <dl class="about-spec__list">
+              <div class="about-spec__row">
+                <dt>Автор</dt>
+                <dd>Ковалев Александр Александрович</dd>
+              </div>
+              <div class="about-spec__row">
+                <dt>Роль</dt>
+                <dd>Тимлид, разработчик</dd>
+              </div>
+              <div class="about-spec__row">
+                <dt>Университет</dt>
+                <dd>РТУ МИРЭА · ИИТ · каф. МОСИТ</dd>
+              </div>
+              <div class="about-spec__row">
+                <dt>Группа</dt>
+                <dd>ИКБО-63-24 (09.03.04)</dd>
+              </div>
+              <div class="about-spec__row">
+                <dt>Проект</dt>
+                <dd>Вариант № 13 — «Планировщик задач»</dd>
+              </div>
+              <div class="about-spec__row">
+                <dt>GitHub</dt>
+                <dd>
+                  <a class="about-spec__link" href="https://github.com/APELSINKos" target="_blank" rel="noopener noreferrer">
+                    github.com/APELSINKos
+                  </a>
+                </dd>
+              </div>
+            </dl>
+
+            <div class="about-cmd">
+              <div class="about-cmd__head">
+                <span class="about-cmd__label">Быстрый запуск стека</span>
+                <button
+                  type="button"
+                  class="about-cmd__copy"
+                  id="btn-copy-compose"
+                  data-copy-text="docker compose up --build -d"
+                  aria-label="Скопировать команду запуска Docker Compose"
+                >
+                  <span class="about-cmd__copy-text">Копировать</span>
+                </button>
+              </div>
+              <pre class="about-cmd__code"><code>docker compose up --build -d</code></pre>
+            </div>
+          </aside>
+        </div>
+
+        <!-- Concrete Project Metrics Strip -->
+        <div class="about-metrics" role="region" aria-label="Ключевые показатели проекта">
+          <div class="about-metric spotlight-card">
+            <strong class="about-metric__num">20</strong>
+            <span class="about-metric__label">операций REST API в OpenAPI 3.1</span>
+          </div>
+          <div class="about-metric spotlight-card">
+            <strong class="about-metric__num">4</strong>
+            <span class="about-metric__label">таблицы PostgreSQL 16 в 3НФ</span>
+          </div>
+          <div class="about-metric spotlight-card">
+            <strong class="about-metric__num">3</strong>
+            <span class="about-metric__label">Docker-контейнера с healthcheck</span>
+          </div>
+          <div class="about-metric spotlight-card">
+            <strong class="about-metric__num">0</strong>
+            <span class="about-metric__label">сторонних JS-библиотек на клиенте</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Engineering Stack Matrix -->
+    <section class="about-section reveal-on-scroll" id="stack" aria-labelledby="stack-title">
+      <div class="container">
+        <div class="section-head">
+          <h2 class="section-title" id="stack-title">Технологический стек и компетенции</h2>
+          <p class="section-lead">
+            Осознанный выбор инструментов без лишних прослоек: быстрый бэкенд со строгой
+            валидацией, чистый клиент без сборщиков и предсказуемый деплой.
+          </p>
+        </div>
+
+        <div class="about-stack">
+          <article class="about-stack__row spotlight-card">
+            <div class="about-stack__head">
+              <span class="about-stack__idx">01</span>
+              <h3 class="about-stack__title">Серверная часть и данные</h3>
+            </div>
+            <p class="about-stack__desc">
+              Проектирование реляционных схем в третьей нормальной форме, синхронный FastAPI,
+              аутентификация Bearer JWT (HS256), хеширование паролей bcrypt, изоляция записей по
+              <code>user_id</code> и SQL-агрегация статистики.
+            </p>
+            <ul class="about-tags" aria-label="Технологии бэкенда">
+              <li>Python 3.12</li>
+              <li>FastAPI</li>
+              <li>SQLAlchemy 2</li>
+              <li>Pydantic v2</li>
+              <li>PostgreSQL 16</li>
+              <li>PyJWT · bcrypt</li>
+            </ul>
+          </article>
+
+          <article class="about-stack__row spotlight-card">
+            <div class="about-stack__head">
+              <span class="about-stack__idx">02</span>
+              <h3 class="about-stack__title">Интерфейс, доступность и PWA</h3>
+            </div>
+            <p class="about-stack__desc">
+              Семантическая вёрстка HTML5, БЭМ, mobile-first адаптация от 320px до широких
+              экранов, контрастность WCAG 2.0 AA, замкнутый фокус в модалках, горячие клавиши,
+              офлайн-кэш Service Worker и нативная анимация на <code>requestAnimationFrame</code>.
+            </p>
+            <ul class="about-tags" aria-label="Технологии фронтенда">
+              <li>HTML5 · WAI-ARIA</li>
+              <li>CSS3 · Grid · Flexbox</li>
+              <li>ES6+ Fetch API</li>
+              <li>WCAG 2.0 AA / 2.1</li>
+              <li>PWA · Service Worker</li>
+            </ul>
+          </article>
+
+          <article class="about-stack__row spotlight-card">
+            <div class="about-stack__head">
+              <span class="about-stack__idx">03</span>
+              <h3 class="about-stack__title">Инфраструктура, CI и тестирование</h3>
+            </div>
+            <p class="about-stack__desc">
+              Изолированная сеть Docker Compose, обратный прокси Nginx с динамическим DNS,
+              непривилегированный запуск контейнера API, автоматические тесты <code>pytest</code>
+              на SQLite и PostgreSQL 16, GitHub Actions CI и резервное копирование <code>pg_dump</code>.
+            </p>
+            <ul class="about-tags" aria-label="Технологии DevOps">
+              <li>Docker Compose</li>
+              <li>Nginx 1.27</li>
+              <li>pytest · HTTPX</li>
+              <li>GitHub Actions CI</li>
+              <li>GitHub Pages</li>
+              <li>pg_dump / psql</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architecture Snapshot -->
+    <section class="about-section about-section--tinted reveal-on-scroll" id="architecture" aria-labelledby="arch-title">
+      <div class="container">
+        <div class="section-head">
+          <h2 class="section-title" id="arch-title">Архитектурные решения в проекте</h2>
+          <p class="section-lead">
+            Как устроен «Планировщик задач» под капотом и почему выбраны именно эти решения.
+          </p>
+        </div>
+
+        <div class="about-arch-grid">
+          <article class="about-arch-card spotlight-card">
+            <h3 class="about-arch-card__title">Два независимых контура запуска</h3>
+            <p class="about-arch-card__body">
+              Полный стек поднимается локально одной командой через Docker Compose (Nginx → FastAPI
+              → PostgreSQL 16 с томом <code>pgdata</code>). Автономная веб-версия на GitHub Pages
+              использует локальные профили с хешированием паролей PBKDF2-SHA256 и динамическими
+              датами — её можно открыть с любого устройства без установки Docker.
+            </p>
+          </article>
+
+          <article class="about-arch-card spotlight-card">
+            <h3 class="about-arch-card__title">Безопасность и целостность данных</h3>
+            <p class="about-arch-card__body">
+              Порты PostgreSQL и FastAPI закрыты от внешней сети. Удаление категории сохраняет
+              связанные задачи через <code>ON DELETE SET NULL</code>, удаление задачи каскадно
+              очищает подзадачи через <code>ON DELETE CASCADE</code>, а чужие записи недоступны
+              на уровне каждого SQL-запроса (IDOR → 404).
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4-Stage Practice Roadmap -->
+    <section class="about-section reveal-on-scroll" id="roadmap" aria-labelledby="roadmap-title">
+      <div class="container">
+        <div class="section-head">
+          <h2 class="section-title" id="roadmap-title">Этапы разработки продукта</h2>
+          <p class="section-lead">
+            Полный цикл создания MVP в рамках учебной практики (сентябрь — декабрь 2026 года).
+          </p>
+        </div>
+
+        <ol class="about-timeline">
+          <li class="about-timeline__item spotlight-card">
+            <span class="about-timeline__step">Этап 1 · Анализ и планирование</span>
+            <h3 class="about-timeline__title">Требования, User Stories, MoSCoW и риски</h3>
+            <p class="about-timeline__body">
+              Обследование предметной области (ОКВЭД 62.01), сравнение отечественных и зарубежных
+              трекеров, выбор Яндекс Трекера и GitHub, формирование 8 пользовательских историй,
+              диаграммы Ганта и реестра рисков.
+            </p>
+          </li>
+
+          <li class="about-timeline__item spotlight-card">
+            <span class="about-timeline__step">Этап 2 · Бэкенд и база данных</span>
+            <h3 class="about-timeline__title">PostgreSQL 16 (3НФ), REST API и JWT</h3>
+            <p class="about-timeline__body">
+              Проектирование 4 связанных таблиц, реализация REST API с документацией OpenAPI 3.1,
+              аутентификации JWT + bcrypt, фильтрации, сортировки, автотестов pytest и Code-Review.
+            </p>
+          </li>
+
+          <li class="about-timeline__item spotlight-card">
+            <span class="about-timeline__step">Этап 3 · Интерфейс и мобильная версия</span>
+            <h3 class="about-timeline__title">Адаптивная вёрстка, WCAG 2.0 AA, PWA и GitHub Pages</h3>
+            <p class="about-timeline__body">
+              Разработка дизайн-системы Alpine Clarity со светлой и тёмной темой, скролл-сценарием,
+              мобильной лентой категорий со шторкой, доступностью по WCAG 2.0 и офлайн-режимом PWA.
+            </p>
+          </li>
+
+          <li class="about-timeline__item spotlight-card">
+            <span class="about-timeline__step">Этап 4 · Сборка, CI и защита</span>
+            <h3 class="about-timeline__title">Docker Compose, бэкапы pg_dump и GitHub Actions</h3>
+            <p class="about-timeline__body">
+              Объединение трёх сервисов с проверками готовности healthcheck, настройка обратного
+              прокси Nginx, скриптов резервного копирования и восстановления, сквозное тестирование
+              и публикация релиза.
+            </p>
+          </li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer__inner">
+      <p class="footer__text">Александр Ковалев (APELSINKos) · «Планировщик задач»</p>
+      <div class="footer__links">
+        <a class="footer__link" href="../">Планировщик</a>
+        <a class="footer__link" href="https://github.com/APELSINKos/task-planner" target="_blank" rel="noopener noreferrer">
+          Репозиторий GitHub
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var THEME_KEY = "task_planner_theme";
+      var btn = document.getElementById("btn-theme-toggle");
+      var progressFill = document.getElementById("scroll-progress-fill");
+      var copyBtn = document.getElementById("btn-copy-compose");
+
+      function applyTheme(theme) {
+        if (theme === "dark") {
+          document.documentElement.setAttribute("data-theme", "dark");
+          if (btn) {
+            btn.setAttribute("aria-label", "Включить светлую тему");
+            btn.setAttribute("title", "Светлая тема");
+          }
+        } else {
+          document.documentElement.removeAttribute("data-theme");
+          if (btn) {
+            btn.setAttribute("aria-label", "Включить тёмную тему");
+            btn.setAttribute("title", "Тёмная тема");
+          }
+        }
+        var metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) {
+          metaTheme.setAttribute("content", theme === "dark" ? "#0c100f" : "#0b6a55");
+        }
+      }
+
+      applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
+
+      if (btn) {
+        btn.addEventListener("click", function () {
+          var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+          try {
+            localStorage.setItem(THEME_KEY, next);
+          } catch (_e) {}
+          applyTheme(next);
+        });
+      }
+
+      function updateProgress() {
+        if (!progressFill) return;
+        var maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        var ratio = Math.max(0, Math.min(1, window.scrollY / maxScroll));
+        progressFill.style.transform = "scaleX(" + ratio.toFixed(4) + ")";
+      }
+      window.addEventListener("scroll", updateProgress, { passive: true });
+      window.addEventListener("resize", updateProgress, { passive: true });
+      updateProgress();
+
+      if (copyBtn) {
+        var copyTimer = null;
+        copyBtn.addEventListener("click", function () {
+          var text = copyBtn.getAttribute("data-copy-text") || "docker compose up --build -d";
+          var labelEl = copyBtn.querySelector(".about-cmd__copy-text");
+          var resetLater = function () {
+            clearTimeout(copyTimer);
+            copyTimer = setTimeout(function () {
+              copyBtn.removeAttribute("data-copied");
+              if (labelEl) labelEl.textContent = "Копировать";
+            }, 1800);
+          };
+          var onSuccess = function () {
+            copyBtn.setAttribute("data-copied", "true");
+            if (labelEl) labelEl.textContent = "Скопировано";
+            resetLater();
+          };
+          var onFailure = function () {
+            copyBtn.removeAttribute("data-copied");
+            if (labelEl) labelEl.textContent = "Выделите вручную";
+            resetLater();
+          };
+          var fallbackCopy = function () {
+            var ta = document.createElement("textarea");
+            ta.value = text;
+            ta.setAttribute("readonly", "");
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            var copied = false;
+            try {
+              copied = Boolean(document.execCommand("copy"));
+            } catch (_e) {
+              copied = false;
+            }
+            document.body.removeChild(ta);
+            if (copied) {
+              onSuccess();
+            } else {
+              onFailure();
+            }
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(onSuccess).catch(fallbackCopy);
+          } else {
+            fallbackCopy();
+          }
+        });
+      }
+
+      // Subtle pointer spotlight for desktop fine pointers
+      var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var finePointer = window.matchMedia && window.matchMedia("(pointer: fine)").matches;
+      if (!reduceMotion && finePointer) {
+        document.querySelectorAll(".spotlight-card").forEach(function (card) {
+          card.addEventListener("pointermove", function (ev) {
+            var r = card.getBoundingClientRect();
+            card.style.setProperty("--mx", (ev.clientX - r.left).toFixed(1) + "px");
+            card.style.setProperty("--my", (ev.clientY - r.top).toFixed(1) + "px");
+          });
+        });
+      }
+
+      // Gentle once-only scroll reveal
+      var revealNodes = Array.prototype.slice.call(document.querySelectorAll(".reveal-on-scroll"));
+      if (!reduceMotion && "IntersectionObserver" in window) {
+        revealNodes.forEach(function (n) {
+          n.classList.add("is-pending-reveal");
+        });
+        var obs = new IntersectionObserver(
+          function (entries) {
+            entries.forEach(function (entry) {
+              if (entry.isIntersecting) {
+                entry.target.classList.remove("is-pending-reveal");
+                entry.target.classList.add("is-revealed");
+                obs.unobserve(entry.target);
+              }
+            });
+          },
+          { rootMargin: "0px 0px -8% 0px", threshold: 0.06 }
+        );
+        revealNodes.forEach(function (n) {
+          obs.observe(n);
+        });
+      }
+
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("../sw.js").catch(function () {});
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

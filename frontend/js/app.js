@@ -38,6 +38,7 @@ const state = {
   detailRequestSeq: 0,
   sessionRequestSeq: 0,
   taskModalSessionSeq: 0,
+  categoryModalSessionSeq: 0,
   taskModalInitialDueDate: null,
   togglingTaskIds: new Set(),
   workspaceDatesStale: false,
@@ -159,6 +160,16 @@ const el = {
   btnDetailToggle: document.getElementById("btn-detail-toggle"),
   btnDetailEdit: document.getElementById("btn-detail-edit"),
 
+  categoryModal: document.getElementById("category-modal"),
+  categoryEditError: document.getElementById("category-edit-error"),
+  categoryEditErrorText: document.getElementById("category-edit-error-text"),
+  categoryEditForm: document.getElementById("category-edit-form"),
+  editCategoryId: document.getElementById("edit-category-id"),
+  editCategoryName: document.getElementById("edit-category-name"),
+  editCategoryColor: document.getElementById("edit-category-color"),
+  editCategoryColorHex: document.getElementById("edit-category-color-hex"),
+  btnSaveCategory: document.getElementById("btn-save-category"),
+
   confirmModal: document.getElementById("confirm-modal"),
   confirmModalTitle: document.getElementById("confirm-modal-title"),
   confirmModalText: document.getElementById("confirm-modal-text"),
@@ -256,6 +267,23 @@ function formatDueBadge(task, isDetail = false) {
     text: isDetail ? `Срок: ${formatted}` : `До ${formatted}`,
     modifier: "",
   };
+}
+
+function createEditPencilSvg() {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 20 20");
+  svg.setAttribute("width", "15");
+  svg.setAttribute("height", "15");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.8");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", "M13.5 3.5l3 3L7 16H4v-3l9.5-9.5z");
+  svg.appendChild(path);
+  return svg;
 }
 
 function createInkCheckbox(checked, ariaLabel, onChange) {
@@ -369,6 +397,7 @@ function clearWorkspaceUi() {
   state.tasksRequestSeq += 1;
   state.detailRequestSeq += 1;
   state.taskModalSessionSeq += 1;
+  state.categoryModalSessionSeq += 1;
   state.taskModalInitialDueDate = null;
   state.togglingTaskIds.clear();
   state.workspaceDatesStale = false;
@@ -396,6 +425,11 @@ function clearWorkspaceUi() {
     el.taskForm.reset();
     el.taskId.value = "";
     el.taskFormError.hidden = true;
+  }
+  if (el.categoryEditForm) {
+    el.categoryEditForm.reset();
+    el.editCategoryId.value = "";
+    el.categoryEditError.hidden = true;
   }
   el.detailModalTitle.textContent = "";
   hideDetailError();
@@ -482,6 +516,7 @@ const modalReturnFocus = new WeakMap();
 
 function getTopOpenModal() {
   if (!el.confirmModal.hidden) return el.confirmModal;
+  if (el.categoryModal && !el.categoryModal.hidden) return el.categoryModal;
   if (!el.taskModal.hidden) return el.taskModal;
   if (!el.detailModal.hidden) return el.detailModal;
   return null;
@@ -521,6 +556,10 @@ function closeModal(modalElement) {
     state.taskModalInitialDueDate = null;
   }
 
+  if (modalElement === el.categoryModal) {
+    state.categoryModalSessionSeq += 1;
+  }
+
   if (modalElement === el.detailModal) {
     state.detailRequestSeq += 1;
     state.activeDetailTaskId = null;
@@ -535,7 +574,12 @@ function closeModal(modalElement) {
   const returnTarget = modalReturnFocus.get(modalElement) || state.lastFocusedElement;
   modalReturnFocus.delete(modalElement);
 
-  if (el.taskModal.hidden && el.detailModal.hidden && el.confirmModal.hidden) {
+  if (
+    el.taskModal.hidden &&
+    el.detailModal.hidden &&
+    el.confirmModal.hidden &&
+    (!el.categoryModal || el.categoryModal.hidden)
+  ) {
     document.body.style.overflow = "";
     state.lastFocusedElement = null;
   }
@@ -551,6 +595,7 @@ function closeModal(modalElement) {
 
 function closeAllModals() {
   closeModal(el.confirmModal);
+  if (el.categoryModal) closeModal(el.categoryModal);
   closeModal(el.taskModal);
   closeModal(el.detailModal);
 }
@@ -736,6 +781,18 @@ function renderCategories() {
       loadTasks();
     });
 
+    const actionsWrap = document.createElement("div");
+    actionsWrap.className = "category-list__actions";
+
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "icon-btn icon-btn--quiet";
+    editBtn.dataset.catFocusKey = `desk:edit:${cat.id}`;
+    editBtn.setAttribute("aria-label", `Изменить категорию ${cat.name}`);
+    editBtn.title = "Изменить категорию";
+    editBtn.appendChild(createEditPencilSvg());
+    editBtn.addEventListener("click", () => openCategoryModal(cat));
+
     const delBtn = document.createElement("button");
     delBtn.type = "button";
     delBtn.className = "icon-btn icon-btn--quiet";
@@ -744,8 +801,10 @@ function renderCategories() {
     delBtn.setAttribute("aria-label", `Удалить категорию ${cat.name}`);
     delBtn.addEventListener("click", () => handleDeleteCategory(cat));
 
+    actionsWrap.appendChild(editBtn);
+    actionsWrap.appendChild(delBtn);
     li.appendChild(btn);
-    li.appendChild(delBtn);
+    li.appendChild(actionsWrap);
     el.categoryList.appendChild(li);
 
     // Mobile pill
@@ -778,6 +837,16 @@ function renderCategories() {
       mDot.setAttribute("aria-hidden", "true");
       const mName = document.createElement("span");
       mName.textContent = cat.name;
+      const mActions = document.createElement("div");
+      mActions.className = "category-list__actions";
+      const mEdit = document.createElement("button");
+      mEdit.type = "button";
+      mEdit.className = "icon-btn icon-btn--quiet";
+      mEdit.dataset.catFocusKey = `mob:edit:${cat.id}`;
+      mEdit.setAttribute("aria-label", `Изменить категорию ${cat.name}`);
+      mEdit.title = "Изменить категорию";
+      mEdit.appendChild(createEditPencilSvg());
+      mEdit.addEventListener("click", () => openCategoryModal(cat));
       const mDel = document.createElement("button");
       mDel.type = "button";
       mDel.className = "icon-btn icon-btn--quiet mobile-cat-drawer__del";
@@ -785,9 +854,11 @@ function renderCategories() {
       mDel.textContent = "×";
       mDel.setAttribute("aria-label", `Удалить категорию ${cat.name}`);
       mDel.addEventListener("click", () => handleDeleteCategory(cat));
+      mActions.appendChild(mEdit);
+      mActions.appendChild(mDel);
       mLi.appendChild(mDot);
       mLi.appendChild(mName);
-      mLi.appendChild(mDel);
+      mLi.appendChild(mActions);
       el.mobileCategoryManageList.appendChild(mLi);
     }
   }
@@ -1016,14 +1087,12 @@ async function loadWorkspace() {
   el.tasksEmpty.hidden = true;
   const workspaceSeq = ++state.workspaceRequestSeq;
   try {
-    const [categories, stats] = await Promise.all([api.getCategories(), api.getStats()]);
+    const categories = await api.getCategories();
     if (workspaceSeq !== state.workspaceRequestSeq || !state.user) {
       return;
     }
     state.categories = categories;
-    state.stats = stats;
     renderCategories();
-    renderStats();
     syncActiveFiltersUi();
     await loadTasks();
   } catch (err) {
@@ -1045,8 +1114,10 @@ async function loadTasks() {
     sort: state.sort,
     search: state.search,
   };
-  if (state.statusFilter === "active" || state.statusFilter === "overdue") {
+  if (state.statusFilter === "active") {
     params.completed = false;
+  } else if (state.statusFilter === "overdue") {
+    params.overdue = true;
   } else if (state.statusFilter === "completed") {
     params.completed = true;
   }
@@ -1058,8 +1129,7 @@ async function loadTasks() {
     if (requestSeq !== state.tasksRequestSeq) {
       return;
     }
-    state.tasks =
-      state.statusFilter === "overdue" ? rawTasks.filter((t) => t.is_overdue) : rawTasks;
+    state.tasks = rawTasks;
     state.stats = stats;
     state.workspaceDatesStale = false;
     state.lastLoadedDate = getLocalTodayIso();
@@ -1278,6 +1348,66 @@ async function handleDeleteTask(task) {
     await loadTasks();
   } catch (err) {
     handleApiError(err, "Не удалось удалить задачу");
+  }
+}
+
+function openCategoryModal(cat) {
+  if (!el.categoryModal || !cat) return;
+  state.categoryModalSessionSeq += 1;
+  el.categoryEditError.hidden = true;
+  el.editCategoryId.value = String(cat.id);
+  el.editCategoryName.value = cat.name;
+  el.editCategoryColor.value = cat.color || "#0b6a55";
+  if (el.editCategoryColorHex) {
+    el.editCategoryColorHex.textContent = (cat.color || "#0b6a55").toLowerCase();
+  }
+  if (el.btnSaveCategory) el.btnSaveCategory.disabled = false;
+  openModal(el.categoryModal);
+  el.editCategoryName.focus();
+}
+
+async function handleSaveCategory(event) {
+  event.preventDefault();
+  if (el.btnSaveCategory && el.btnSaveCategory.disabled) return;
+  el.categoryEditError.hidden = true;
+
+  const catId = Number(el.editCategoryId.value);
+  const name = el.editCategoryName.value.trim();
+  const color = (el.editCategoryColor.value || "#0b6a55").toLowerCase();
+  if (!name) {
+    el.categoryEditErrorText.textContent = "Введите название категории";
+    el.categoryEditError.hidden = false;
+    el.editCategoryName.focus();
+    return;
+  }
+
+  const modalSeq = state.categoryModalSessionSeq;
+  const sessionSeq = state.sessionRequestSeq;
+  if (el.btnSaveCategory) el.btnSaveCategory.disabled = true;
+  try {
+    await api.updateCategory(catId, { name, color });
+    if (sessionSeq !== state.sessionRequestSeq) return;
+    if (modalSeq === state.categoryModalSessionSeq) {
+      closeModal(el.categoryModal);
+    }
+    showToast("Категория обновлена");
+    await loadWorkspace();
+  } catch (err) {
+    if (sessionSeq !== state.sessionRequestSeq) return;
+    if (err && err.status === 401) {
+      handleApiError(err);
+      return;
+    }
+    if (modalSeq === state.categoryModalSessionSeq) {
+      el.categoryEditErrorText.textContent = err.message || "Не удалось обновить категорию";
+      el.categoryEditError.hidden = false;
+    } else {
+      showToast(err.message || "Не удалось обновить категорию", "error");
+    }
+  } finally {
+    if (modalSeq === state.categoryModalSessionSeq && el.btnSaveCategory) {
+      el.btnSaveCategory.disabled = false;
+    }
   }
 }
 
@@ -1723,6 +1853,14 @@ function bindEvents() {
   el.btnOpenCreateMobile.addEventListener("click", () => openTaskModal());
   el.btnEmptyCreate.addEventListener("click", () => openTaskModal());
   el.taskForm.addEventListener("submit", handleSaveTask);
+  if (el.categoryEditForm) {
+    el.categoryEditForm.addEventListener("submit", handleSaveCategory);
+  }
+  if (el.editCategoryColor && el.editCategoryColorHex) {
+    el.editCategoryColor.addEventListener("input", () => {
+      el.editCategoryColorHex.textContent = el.editCategoryColor.value.toLowerCase();
+    });
+  }
 
   el.categoryForm.addEventListener("submit", (event) => {
     event.preventDefault();

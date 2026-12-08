@@ -50,7 +50,7 @@
 
 | Режим | Как открыть | Хранение данных и аккаунты | Когда использовать |
 |---|---|---|---|
-| **Онлайн-демо (GitHub Pages)** | [apelsinkos.github.io/task-planner](https://apelsinkos.github.io/task-planner/) *(24/7 без Docker)* | Раздельные локальные профили в `localStorage` с проверкой пароля (PBKDF2-SHA256 + соль) и изоляцией задач + мгновенный вход в `demo_user` с динамическими датами | Быстрый просмотр, проверка интерфейса, регистрация/вход и тестирование на смартфоне без установки |
+| **Онлайн-демо (GitHub Pages)** | [apelsinkos.github.io/task-planner](https://apelsinkos.github.io/task-planner/) · [О разработчике](https://apelsinkos.github.io/task-planner/about/) *(24/7 без Docker)* | Раздельные локальные профили в `localStorage` с проверкой пароля (PBKDF2-SHA256 + соль), изоляцией задач и динамическими датами | Быстрый просмотр, проверка интерфейса, регистрация/вход и тестирование на смартфоне без установки |
 | **Полный стек (Docker Compose)** | `docker compose up --build -d` → `http://localhost:8080` | Реальная СУБД **PostgreSQL 16** (постоянный том `pgdata`), **FastAPI**, **Bearer JWT (HS256)**, `bcrypt`, Swagger UI (`/docs`) и бэкапы `pg_dump` | Локальная эксплуатация, проверка REST API, автотестов `pytest` и многопользовательской БД |
 
 ---
@@ -240,28 +240,30 @@ task-planner/
 │   │   ├── auth.py             # bcrypt (12 раундов) и Bearer JWT (HS256)
 │   │   ├── config.py           # Настройки pydantic-settings из .env
 │   │   ├── database.py         # Синхронный движок SQLAlchemy и сессии
-│   │   ├── main.py             # 18 эндпоинтов REST API, бизнес-логика и OpenAPI-теги
+│   │   ├── main.py             # 20 операций REST API (13 маршрутов), SQL-агрегация и OpenAPI 3.1
 │   │   ├── models.py           # ORM-модели: users, categories, tasks, subtasks
-│   │   └── schemas.py          # Схемы валидации и вычисляемое поле is_overdue
-│   ├── tests/test_api.py       # Интеграционные и граничные тесты pytest (8 сценариев)
+│   │   └── schemas.py          # Схемы валидации, описания OpenAPI, HealthOut, ErrorOut и is_overdue
+│   ├── tests/test_api.py       # Интеграционные и контрактные тесты pytest (9 сценариев)
 │   ├── Dockerfile              # python:3.12-slim, запуск от non-root appuser
 │   └── requirements.txt
 ├── frontend/                   # Веб-интерфейс и обратный прокси Nginx
+│   ├── about/index.html        # Страница-визитка разработчика (/about/)
 │   ├── css/styles.css          # Дизайн-система Alpine Clarity, светлая/тёмная темы, mobile-first
 │   ├── js/api.js               # HTTP-клиент REST API (Fetch API + Bearer JWT)
-│   ├── js/motion.js            # Скролл-сценарий (rAF), интерактивная песочница задач, переключение тем
-│   ├── js/app.js               # Контроллер авторизации, задач, категорий, подзадач и модалок
+│   ├── js/motion.js            # Скролл-сценарий (rAF), песочница задач, bento-клавиши и переключение тем
+│   ├── js/app.js               # Контроллер авторизации, задач, категорий (полный CRUD), подзадач и модалок
 │   ├── icons/                  # SVG-логотип, PWA-иконки (192/512) и Open Graph превью
 │   ├── images/                 # Студийные растровые фоны WebP (светлая/тёмная hero-сцена и блок входа)
 │   ├── index.html
 │   ├── manifest.webmanifest
-│   ├── sw.js                   # Service Worker (кэш статики + офлайн-fallback)
+│   ├── sw.js                   # Service Worker (кэш статики + офлайн-fallback для / и /about/)
 │   ├── nginx.conf              # Gzip, security headers, динамический DNS-прокси на backend:8000
 │   └── Dockerfile              # nginx:1.27-alpine
-├── docs/                       # Автономная сборка для GitHub Pages (localStorage-адаптер api.js)
-├── scripts/                    # Скрипты резервного копирования PostgreSQL (pg_dump)
+├── docs/                       # Автономная сборка для GitHub Pages (включая /about/ и localStorage-адаптер)
+├── scripts/                    # Скрипты резервного копирования и восстановления PostgreSQL (pg_dump/psql)
 │   ├── backup_db.sh
-│   └── backup_db.ps1
+│   ├── backup_db.ps1
+│   └── restore_db.ps1
 ├── docker-compose.yml          # Оркестрация db + backend + frontend с healthcheck и томом pgdata
 ├── .env.example                # Шаблон переменных окружения
 ├── CHANGELOG.md                # Журнал изменений по релизам
@@ -286,9 +288,10 @@ docker compose ps
 
 | Сервис | Адрес | Назначение |
 |---|---|---|
-| Веб-приложение | `http://localhost:8080` | Стартовая визитка и рабочая область планировщика |
-| Swagger UI | `http://localhost:8080/docs` | Интерактивная спецификация OpenAPI 3.1 |
-| Healthcheck | `http://localhost:8080/api/health` | Проверка доступности API и PostgreSQL (`{"status":"ok","database":"connected"}`) |
+| Веб-приложение | `http://localhost:8080` | Стартовая страница и рабочая область планировщика |
+| О разработчике | `http://localhost:8080/about/` | Визитка разработчика, стек, архитектура и этапы проекта |
+| Swagger UI | `http://localhost:8080/docs` | Интерактивная спецификация OpenAPI 3.1 (20 операций, `persistAuthorization`) |
+| Healthcheck | `http://localhost:8080/api/health` | Проверка API и PostgreSQL (`status`, `database`, `version`, `timestamp`) |
 
 Остановка сервисов (все профили и задачи сохраняются на диске в томе `pgdata` и восстанавливаются при повторном запуске; не используйте флаг `-v`, если не хотите очистить базу):
 
@@ -324,14 +327,14 @@ docker compose down
 | | `GET` | `/api/auth/me` | JWT | Профиль текущего авторизованного пользователя |
 | **Категории** | `GET` | `/api/categories` | JWT | Список категорий пользователя (сортировка по имени) |
 | | `POST` | `/api/categories` | JWT | Создание категории с HEX-цветом (проверка дублей через `casefold`) |
-| | `PUT` | `/api/categories/{id}` | JWT | Переименование или смена цвета категории |
+| | `PUT` / `PATCH` | `/api/categories/{id}` | JWT | Полное или частичное обновление названия и цвета категории |
 | | `DELETE` | `/api/categories/{id}` | JWT | Удаление категории (`tasks.category_id` становится `NULL`) |
-| **Задачи** | `GET` | `/api/tasks` | JWT | Список задач (`completed`, `status`, `priority`, `category_id`, `search`, `sort`) |
-| | `GET` | `/api/tasks/stats` | JWT | Сводная статистика (`total`, `active`, `completed`, `overdue`, приоритеты) |
+| **Задачи** | `GET` | `/api/tasks` | JWT | Список задач (`completed`, `overdue`, `status`, `priority`, `category_id`, `search`, `sort`, `limit`, `offset`) |
+| | `GET` | `/api/tasks/stats` | JWT | Сводная SQL-статистика (`total`, `active`, `completed`, `overdue`, приоритеты) |
 | | `POST` | `/api/tasks` | JWT | Создание новой задачи |
 | | `GET` | `/api/tasks/{id}` | JWT | Детальная карточка задачи с категорией и подзадачами |
-| | `PUT` | `/api/tasks/{id}` | JWT | Полное или частичное обновление полей задачи |
-| | `PATCH` | `/api/tasks/{id}/toggle` | JWT | Быстрое переключение статуса выполнения |
+| | `PUT` / `PATCH` | `/api/tasks/{id}` | JWT | Полное или частичное обновление полей задачи |
+| | `PATCH` | `/api/tasks/{id}/toggle` | JWT | Атомарное переключение статуса выполнения |
 | | `DELETE` | `/api/tasks/{id}` | JWT | Удаление задачи и её подзадач (`CASCADE`) |
 | **Подзадачи** | `POST` | `/api/tasks/{id}/subtasks` | JWT | Добавление подзадачи к выбранной задаче |
 | | `PATCH` | `/api/subtasks/{id}/toggle` | JWT | Переключение статуса выполнения подзадачи |
@@ -399,9 +402,9 @@ docker compose exec db psql -U taskuser -d postgres -c "DROP DATABASE taskplanne
 ### Непрерывная интеграция (GitHub Actions)
 
 Workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) автоматически запускается при каждом `push` и `pull_request` в ветку `main`:
-1. Проверяет компиляцию модулей Python и прогоняет `pytest -v` на **SQLite** и реальном сервис-контейнере **PostgreSQL 16**.
-2. Валидирует конфигурацию `docker compose config --quiet`.
-3. Гарантирует синхронность статических файлов между `frontend/` и публикацией GitHub Pages `docs/`.
+1. Проверяет компиляцию модулей Python и прогоняет `pytest -v` (9 наборов тестов) на **SQLite** и реальном сервис-контейнере **PostgreSQL 16**.
+2. Валидирует `docker-compose.yml` и гарантирует побайтовую синхронность 14 статических файлов (включая `/about/`) между `frontend/` и `docs/`.
+3. Собирает и запускает полный стек **Docker Compose**, проверяет `/api/health`, `/`, `/about/`, `/docs` и создание бэкапа `pg_dump`.
 
 ### Резервное копирование и восстановление PostgreSQL
 
@@ -416,7 +419,13 @@ Workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) автомати
 Восстановление из SQL-дампа:
 
 ```bash
+# Linux / macOS / Git Bash
 docker compose exec -T db psql -v ON_ERROR_STOP=1 --single-transaction -U taskuser -d taskplanner < backups/<имя_дампа>.sql
+```
+
+```powershell
+# Windows PowerShell (побайтовая передача без искажения кодировки)
+.\scripts\restore_db.ps1 -DumpPath .\backups\<имя_дампа>.sql
 ```
 
 ---

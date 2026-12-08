@@ -54,6 +54,7 @@
         <a class="topbar__link" href="#how-it-works">Сценарий</a>
         <a class="topbar__link" href="#try-demo">Попробовать</a>
         <a class="topbar__link" href="#features">Возможности</a>
+        <a class="topbar__link" href="about/">О разработчике</a>
       </nav>
 
       <div class="topbar__controls">
@@ -132,7 +133,7 @@
               <button type="button" class="btn btn--primary btn--lg" id="btn-hero-start">
                 Открыть планировщик
               </button>
-              <a class="btn btn--secondary btn--lg" href="#how-it-works">Смотреть сценарий</a>
+              <a class="btn btn--secondary btn--lg" href="about/" id="btn-hero-about">О разработчике</a>
             </div>
           </div>
 
@@ -154,7 +155,7 @@
               height="810"
             >
 
-            <div class="hero-window" id="hero-window">
+            <div class="hero-window spotlight-card" id="hero-window">
               <div class="hero-window__bar">
                 <div class="hero-window__meta">
                   <span class="hero-window__date" id="hero-today-date">Сегодня</span>
@@ -236,74 +237,40 @@
         </div>
       </section>
 
-      <!-- Section 2: Apple-Style Pinned Scroll Reel -->
+      <!-- Section 2: Pinned Scroll Reel -->
       <section class="reel" id="how-it-works" aria-labelledby="story-title">
         <div class="container">
           <div class="section-head section-head--center">
             <h2 class="section-title" id="story-title">Как из списка складывается порядок</h2>
             <p class="section-lead">
-              Прокрутите страницу или нажмите на любой этап — планировщик выстраивает
-              приоритеты, раскрывает подзадачи и собирает живую статистику дня.
+              Прокрутите страницу — планировщик сам выстраивает приоритеты, раскрывает
+              подзадачи и собирает живую статистику дня.
             </p>
           </div>
 
           <div class="reel__track" id="story-track">
             <div class="reel__sticky">
-              <!-- Horizontal Apple-style chapter pill tabs -->
-              <div class="reel-tabs" role="group" aria-label="Этапы работы с задачами" id="story-steps-list">
-                <button
-                  type="button"
-                  class="reel-tab"
-                  data-step="0"
-                  data-jump-step="0"
-                  data-active="true"
-                  aria-current="step"
-                >
-                  <span class="reel-tab__num">01</span>
-                  <span class="reel-tab__label">Единый список</span>
-                  <span class="reel-tab__meter" aria-hidden="true"><span class="reel-tab__meter-fill"></span></span>
-                </button>
-
-                <button
-                  type="button"
-                  class="reel-tab"
-                  data-step="1"
-                  data-jump-step="1"
-                  data-active="false"
-                >
-                  <span class="reel-tab__num">02</span>
-                  <span class="reel-tab__label">Приоритеты и шаги</span>
-                  <span class="reel-tab__meter" aria-hidden="true"><span class="reel-tab__meter-fill"></span></span>
-                </button>
-
-                <button
-                  type="button"
-                  class="reel-tab"
-                  data-step="2"
-                  data-jump-step="2"
-                  data-active="false"
-                >
-                  <span class="reel-tab__num">03</span>
-                  <span class="reel-tab__label">Картина дня</span>
-                  <span class="reel-tab__meter" aria-hidden="true"><span class="reel-tab__meter-fill"></span></span>
-                </button>
-              </div>
-
               <p class="reel__caption" id="story-phase-caption" aria-live="polite">
                 Задачи из заметок, чатов и почты выравниваются в один чистый список с категориями и сроками.
               </p>
 
               <!-- Pinned scrubbed architectural canvas -->
-              <div class="reel-stage" id="story-stage" aria-hidden="true">
+              <div class="reel-stage spotlight-card" id="story-stage">
                 <div class="reel-stage__chrome">
-                  <div class="reel-stage__dots">
+                  <div class="reel-stage__dots" aria-hidden="true">
                     <span></span><span></span><span></span>
                   </div>
                   <span class="reel-stage__title">Мои задачи</span>
-                  <span class="reel-stage__chip" id="story-stage-chip">01 · Сбор</span>
+                  <button
+                    type="button"
+                    class="reel-stage__chip"
+                    id="story-stage-chip"
+                    title="Нажмите, чтобы переключить этап"
+                    aria-label="Переключить этап сценария"
+                  >01 · Сбор</button>
                 </div>
 
-                <div class="reel-stage__canvas">
+                <div class="reel-stage__canvas" aria-hidden="true">
                   <div class="stage-slip" data-slip="0">
                     <span class="stage-slip__bar stage-slip__bar--low"></span>
                     <span class="stage-slip__dot" style="background:#0f766e"></span>
@@ -441,62 +408,121 @@
         </div>
       </section>
 
-      <!-- Section 4: Quiet Capability Pillars -->
-      <section class="pillars" id="features" aria-labelledby="features-title">
+      <!-- Section 4: Tool-Grade Architectural Bento -->
+      <section class="pillars reveal-on-scroll" id="features" aria-labelledby="features-title">
         <div class="container">
           <div class="section-head">
-            <h2 class="section-title" id="features-title">Продумано для ежедневной работы</h2>
+            <h2 class="section-title" id="features-title">Сделано как рабочий инструмент</h2>
+            <p class="section-lead">
+              Быстрая работа с клавиатуры, прозрачная архитектура базы данных и проверенная
+              доступность без тяжёлых фреймворков.
+            </p>
           </div>
-          <div class="pillars__grid">
-            <article class="pillar">
-              <span class="pillar__icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="3" y="4" width="18" height="16" rx="3"/>
-                  <path d="M8 10h8M8 14h5"/>
-                </svg>
-              </span>
-              <h3 class="pillar__title">Категории, сроки и подзадачи</h3>
-              <p class="pillar__body">
-                Три уровня приоритета, цветовые метки, автоматическая подсветка просрочек
-                и пошаговый прогресс для крупных задач.
-              </p>
+
+          <div class="bento-grid">
+            <article class="bento-card bento-card--wide spotlight-card">
+              <div class="bento-card__copy">
+                <h3 class="bento-card__title">Клавиатура без лишних кликов</h3>
+                <p class="bento-card__body">
+                  Поиск, создание задач и переключение окон работают в обеих раскладках —
+                  нажмите на любую клавишу справа, чтобы посмотреть действие.
+                </p>
+                <p class="bento-kbd-hint" id="bento-kbd-hint" aria-live="polite">
+                  <code>/</code> — мгновенный фокус на поиске по заголовку и описанию
+                </p>
+              </div>
+
+              <div class="bento-keys" role="group" aria-label="Интерактивные горячие клавиши">
+                <button
+                  type="button"
+                  class="keycap keycap--active"
+                  data-key-label="/ — мгновенный фокус на поиске по заголовку и описанию"
+                  aria-pressed="true"
+                >
+                  <span class="keycap__glyph">/</span>
+                  <span class="keycap__sub">Поиск</span>
+                </button>
+                <button
+                  type="button"
+                  class="keycap"
+                  data-key-label="N — открытие формы создания новой задачи (EN и RU)"
+                  aria-pressed="false"
+                >
+                  <span class="keycap__glyph">N</span>
+                  <span class="keycap__sub">Задача</span>
+                </button>
+                <button
+                  type="button"
+                  class="keycap"
+                  data-key-label="Space — отметка выполнения с сохранением фокуса"
+                  aria-pressed="false"
+                >
+                  <span class="keycap__glyph">Space</span>
+                  <span class="keycap__sub">Готово</span>
+                </button>
+                <button
+                  type="button"
+                  class="keycap"
+                  data-key-label="Esc — закрытие модального окна и возврат фокуса"
+                  aria-pressed="false"
+                >
+                  <span class="keycap__glyph">Esc</span>
+                  <span class="keycap__sub">Закрыть</span>
+                </button>
+              </div>
             </article>
 
-            <article class="pillar">
-              <span class="pillar__icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <rect x="5" y="2" width="14" height="20" rx="3"/>
-                  <path d="M12 18h.01"/>
-                </svg>
-              </span>
-              <h3 class="pillar__title">Адаптивность и WCAG 2.0</h3>
-              <p class="pillar__body">
-                Светлая и тёмная темы, удобная мобильная версия от 390px, быстрые клавиши
-                <code>/</code> и <code>N</code>, контрастность и фокус с клавиатуры.
+            <article class="bento-card spotlight-card">
+              <h3 class="bento-card__title">PostgreSQL 16 в 3НФ и JWT</h3>
+              <p class="bento-card__body">
+                Строгая изоляция записей по <code>user_id</code>, хеширование <code>bcrypt</code>
+                и предсказуемые правила удаления связей.
               </p>
+              <div class="bento-schema" aria-hidden="true">
+                <div class="bento-schema__line">
+                  <span class="bento-schema__tbl">categories</span>
+                  <span class="bento-schema__arrow">→</span>
+                  <span class="bento-schema__tbl">tasks</span>
+                  <span class="bento-schema__rule">SET NULL</span>
+                </div>
+                <div class="bento-schema__line">
+                  <span class="bento-schema__tbl">tasks</span>
+                  <span class="bento-schema__arrow">→</span>
+                  <span class="bento-schema__tbl">subtasks</span>
+                  <span class="bento-schema__rule bento-schema__rule--accent">CASCADE</span>
+                </div>
+              </div>
             </article>
 
-            <article class="pillar">
-              <span class="pillar__icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 2L4 6v6c0 5.25 3.4 9.74 8 11 4.6-1.26 8-5.75 8-11V6l-8-4z"/>
-                  <path d="M9.5 12l1.8 1.8 3.7-3.8"/>
-                </svg>
-              </span>
-              <h3 class="pillar__title">Надёжный стек и PWA</h3>
-              <p class="pillar__body">
-                FastAPI, PostgreSQL 16 в третьей нормальной форме, защита JWT и bcrypt,
-                запуск через Docker Compose и кэш Service Worker.
+            <article class="bento-card spotlight-card">
+              <h3 class="bento-card__title">Мобильный вид, WCAG и PWA</h3>
+              <p class="bento-card__body">
+                Лента и шторка категорий на смартфоне, офлайн-кэш Service Worker и полная
+                читаемость в светлой и тёмной темах.
               </p>
+              <div class="bento-specs">
+                <div class="bento-spec">
+                  <strong>≥ 5.5:1</strong>
+                  <span>контраст</span>
+                </div>
+                <div class="bento-spec">
+                  <strong>≥ 44px</strong>
+                  <span>зоны нажатия</span>
+                </div>
+                <div class="bento-spec">
+                  <strong>0px</strong>
+                  <span>скролл 390px</span>
+                </div>
+              </div>
             </article>
           </div>
         </div>
       </section>
 
       <!-- Section 5: Integrated Visual Split Authentication -->
-      <section class="auth-section" id="auth-view" aria-labelledby="auth-heading">
+      <section class="auth-section reveal-on-scroll" id="auth-view" aria-labelledby="auth-heading">
         <div class="container">
-          <div class="auth-shell">
+          <div class="auth-shell spotlight-card">
             <div class="auth-shell__visual">
               <div class="auth-photo">
                 <img
@@ -897,9 +923,12 @@
   <footer class="footer">
     <div class="container footer__inner">
       <p class="footer__text">Планировщик задач — FastAPI, PostgreSQL и Docker Compose</p>
-      <a class="footer__link" href="/docs" target="_blank" rel="noopener noreferrer" id="footer-api-link">
-        Документация API (Swagger)
-      </a>
+      <div class="footer__links">
+        <a class="footer__link" href="about/">О разработчике</a>
+        <a class="footer__link" href="/docs" target="_blank" rel="noopener noreferrer" id="footer-api-link">
+          Документация API (Swagger)
+        </a>
+      </div>
     </div>
   </footer>
 
@@ -1041,6 +1070,56 @@
       <div class="modal__footer modal__footer--sticky">
         <button type="button" class="btn btn--secondary" id="btn-detail-toggle">Отметить выполненной</button>
         <button type="button" class="btn btn--primary" id="btn-detail-edit">Редактировать</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Edit Category -->
+  <div class="modal" id="category-modal" role="dialog" aria-modal="true" aria-labelledby="category-modal-title" hidden>
+    <div class="modal__backdrop" data-close-modal="category-modal"></div>
+    <div class="modal__dialog modal__dialog--narrow">
+      <div class="modal__header">
+        <h2 class="modal__title" id="category-modal-title">Изменить категорию</h2>
+        <button type="button" class="icon-btn icon-btn--quiet" data-close-modal="category-modal" aria-label="Закрыть окно">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M5 5l10 10M15 5L5 15"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal__body">
+        <div class="alert alert--error" id="category-edit-error" role="alert" hidden>
+          <p class="alert__text" id="category-edit-error-text"></p>
+        </div>
+        <form class="form" id="category-edit-form" novalidate>
+          <input type="hidden" id="edit-category-id">
+          <div class="form__group">
+            <label class="form__label" for="edit-category-name">Название категории *</label>
+            <input
+              class="form__input"
+              type="text"
+              id="edit-category-name"
+              maxlength="60"
+              placeholder="Название категории"
+              required
+            >
+          </div>
+          <div class="form__group">
+            <label class="form__label" for="edit-category-color">Цвет метки</label>
+            <div class="category-edit-color-row">
+              <input
+                class="category-form__color"
+                type="color"
+                id="edit-category-color"
+                value="#0b6a55"
+              >
+              <span class="category-edit-color-hex" id="edit-category-color-hex">#0b6a55</span>
+            </div>
+          </div>
+          <div class="modal__footer">
+            <button type="button" class="btn btn--ghost" data-close-modal="category-modal">Отмена</button>
+            <button type="submit" class="btn btn--primary" id="btn-save-category">Сохранить</button>
+          </div>
+        </form>
       </div>
     </div>
   </div>

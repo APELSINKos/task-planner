@@ -1,16 +1,20 @@
 """Automated API tests for Task Planner backend."""
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 import os
 
 from fastapi.testclient import TestClient
+import jwt
 import pytest
 from sqlalchemy import create_engine, event, select
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.auth import hash_password
-from app.database import Base, get_db
+from app.config import settings
+from app.database import Base, configure_sqlite_connection, get_db
 import app.main as app_main
 from app.main import app
 from app.models import Subtask, User
@@ -21,19 +25,32 @@ import app.schemas as app_schemas
 def client(monkeypatch: pytest.MonkeyPatch):
     test_db_url = os.getenv("TEST_DATABASE_URL")
     if test_db_url:
+        parsed_url = make_url(test_db_url)
+        raw_db = parsed_url.database or ""
+        db_leaf = os.path.basename(raw_db).lower()
+        is_memory_sqlite = parsed_url.drivername.startswith("sqlite") and raw_db in ("", ":memory:")
+        is_explicit_test_db = (
+            db_leaf in {"taskplanner_test", "test_taskplanner"}
+            or db_leaf.endswith("_test")
+            or db_leaf.startswith("test_")
+        )
+        if not is_memory_sqlite and (
+            os.getenv("ALLOW_TEST_DB_RESET") != "1" or not is_explicit_test_db
+        ):
+            raise RuntimeError(
+                f"Refusing to run destructive test fixture against database {raw_db!r}. "
+                "Use an explicit *_test/test_* database name and set ALLOW_TEST_DB_RESET=1."
+            )
         engine = create_engine(test_db_url, pool_pre_ping=True)
+        if parsed_url.drivername.startswith("sqlite"):
+            event.listen(engine, "connect", configure_sqlite_connection)
     else:
         engine = create_engine(
             "sqlite://",
             connect_args={"check_same_thread": False},
             poolclass=StaticPool,
         )
-
-        @event.listens_for(engine, "connect")
-        def _enable_fk(dbapi_conn, _record):
-            cursor = dbapi_conn.cursor()
-            cursor.execute("PRAGMA foreign_keys=ON")
-            cursor.close()
+        event.listen(engine, "connect", configure_sqlite_connection)
 
     TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     monkeypatch.setattr(app_main, "engine", engine)
@@ -44,6 +61,9 @@ def client(monkeypatch: pytest.MonkeyPatch):
         db = TestingSessionLocal()
         try:
             yield db
+        except Exception:
+            db.rollback()
+            raise
         finally:
             db.close()
 
@@ -79,13 +99,31 @@ def _register_and_headers(client: TestClient, username: str, email: str, passwor
 def test_healthcheck(client: TestClient):
     resp = client.get("/api/health")
     assert resp.status_code == 200
-    assert resp.json() == {"status": "ok", "database": "connected"}
+    body = resp.json()
+    assert body["status"] == "ok"
+    assert body["database"] == "connected"
+    assert body["version"] == settings.app_version
+    assert datetime.fromisoformat(body["timestamp"].replace("Z", "+00:00"))
+
+    # Simulate DB failure -> 503 Service Unavailable
+    class _BrokenSession:
+        def execute(self, *_args, **_kwargs):
+            raise OperationalError("SELECT 1", {}, Exception("down"))
+
+    prev = app.dependency_overrides[get_db]
+    try:
+        app.dependency_overrides[get_db] = lambda: (yield _BrokenSession())
+        err = client.get("/api/health")
+        assert err.status_code == 503
+        assert err.json()["detail"] == "База данных недоступна"
+    finally:
+        app.dependency_overrides[get_db] = prev
 
 
 def test_register_login_and_me(client: TestClient):
     reg = client.post(
         "/api/auth/register",
-        json={"username": "alex_dev", "email": "Alex@Example.com", "password": "password123"},
+        json={"username": "alex_dev", "email": "  Alex@Example.com  ", "password": "password123"},
     )
     assert reg.status_code == 201
     data = reg.json()
@@ -124,6 +162,27 @@ def test_register_login_and_me(client: TestClient):
     )
     assert cross_dup.status_code == 409
 
+    # Mixed-case Cyrillic username registers and logs in cleanly on both SQLite and PostgreSQL
+    reg_cyr = client.post(
+        "/api/auth/register",
+        json={"username": "ИванПетров", "email": "ivan@example.com", "password": "password123"},
+    )
+    assert reg_cyr.status_code == 201
+    assert (
+        client.post(
+            "/api/auth/login",
+            json={"login": "иванпетров", "password": "password123"},
+        ).status_code
+        == 200
+    )
+    assert (
+        client.post(
+            "/api/auth/register",
+            json={"username": "иванпетров", "email": "ivan2@example.com", "password": "password123"},
+        ).status_code
+        == 409
+    )
+
     # Even if legacy DB rows share username/email across accounts, login must never 500
     with sessionmaker(bind=app_main.engine)() as db:
         db.add(User(username="legacy_bob", email="alice@example.com", password_hash=hash_password("legacyPass99")))
@@ -133,6 +192,7 @@ def test_register_login_and_me(client: TestClient):
     assert legacy_login.json()["user"]["username"] == "legacy_bob"
     legacy_bad = client.post("/api/auth/login", json={"login": "alice@example.com", "password": "wrongPassword"})
     assert legacy_bad.status_code == 401
+    assert legacy_bad.headers.get("www-authenticate") == "Bearer"
 
     # Email exceeding 120 chars must be rejected with 422
     long_email = f"{'a' * 60}@{'b' * 55}.example.com"
@@ -151,13 +211,24 @@ def test_register_login_and_me(client: TestClient):
     login_by_user = client.post("/api/auth/login", json={"login": "ALEX_DEV", "password": "password123"})
     assert login_by_user.status_code == 200
 
-    # Wrong password -> 401
+    # Wrong password -> 401 with WWW-Authenticate: Bearer
     bad_login = client.post("/api/auth/login", json={"login": "alex_dev", "password": "wrong"})
     assert bad_login.status_code == 401
+    assert bad_login.headers.get("www-authenticate") == "Bearer"
 
-    # /me requires valid token
+    # /me requires valid token with sub and exp
     assert client.get("/api/auth/me").status_code == 401
     assert client.get("/api/auth/me", headers={"Authorization": "Bearer invalid.token.here"}).status_code == 401
+
+    no_exp = jwt.encode({"sub": "1"}, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+    assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {no_exp}"}).status_code == 401
+
+    bool_sub = jwt.encode(
+        {"sub": True, "exp": int((datetime.now(timezone.utc) + timedelta(minutes=10)).timestamp())},
+        settings.jwt_secret,
+        algorithm=settings.jwt_algorithm,
+    )
+    assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {bool_sub}"}).status_code == 401
 
     me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"})
     assert me.status_code == 200
@@ -196,7 +267,7 @@ def test_categories_crud_and_defaults(client: TestClient):
     )
     assert bad_color.status_code == 422
 
-    # Update category
+    # Update category via PUT and PATCH
     upd = client.put(
         f"/api/categories/{cat_id}",
         headers=headers,
@@ -205,6 +276,19 @@ def test_categories_crud_and_defaults(client: TestClient):
     assert upd.status_code == 200
     assert upd.json()["name"] == "Учебная практика"
     assert upd.json()["color"] == "#059669"
+
+    patched = client.patch(
+        f"/api/categories/{cat_id}",
+        headers=headers,
+        json={"color": "#0b6a55"},
+    )
+    assert patched.status_code == 200
+    assert patched.json()["name"] == "Учебная практика"
+    assert patched.json()["color"] == "#0b6a55"
+
+    # Explicit null for non-nullable name/color -> 422
+    assert client.patch(f"/api/categories/{cat_id}", headers=headers, json={"name": None}).status_code == 422
+    assert client.patch(f"/api/categories/{cat_id}", headers=headers, json={"color": None}).status_code == 422
 
     # Delete category keeps attached task with category_id=None
     task_resp = client.post(
@@ -261,7 +345,7 @@ def test_tasks_crud_toggle_filters_and_stats(client: TestClient, monkeypatch: py
     assert t2.status_code == 201
     t2_id = t2.json()["id"]
 
-    # Toggle completion syncs status <-> is_completed
+    # Toggle completion syncs status <-> is_completed atomically
     toggled = client.patch(f"/api/tasks/{t1_data['id']}/toggle", headers=headers)
     assert toggled.status_code == 200
     assert toggled.json()["is_completed"] is True
@@ -274,7 +358,7 @@ def test_tasks_crud_toggle_filters_and_stats(client: TestClient, monkeypatch: py
     assert untoggled.json()["is_completed"] is False
     assert untoggled.json()["status"] == "todo"
 
-    # Update task
+    # Update task via PUT and PATCH
     updated = client.put(
         f"/api/tasks/{t2_id}",
         headers=headers,
@@ -284,10 +368,27 @@ def test_tasks_crud_toggle_filters_and_stats(client: TestClient, monkeypatch: py
     assert updated.json()["is_completed"] is True
     assert updated.json()["priority"] == "low"
 
-    # Filter & search & sort
+    patched = client.patch(
+        f"/api/tasks/{t2_id}",
+        headers=headers,
+        json={"description": "Проверить healthcheck"},
+    )
+    assert patched.status_code == 200
+    assert patched.json()["title"] == "Настроить Docker Compose и Nginx"
+    assert patched.json()["description"] == "Проверить healthcheck"
+
+    # Filter & overdue & search & sort & pagination
     only_active = client.get("/api/tasks?completed=false", headers=headers)
     assert len(only_active.json()) == 1
     assert only_active.json()[0]["id"] == t1_data["id"]
+
+    only_overdue = client.get("/api/tasks?overdue=true", headers=headers)
+    assert only_overdue.status_code == 200
+    assert [t["id"] for t in only_overdue.json()] == [t1_data["id"]]
+
+    not_overdue = client.get("/api/tasks?overdue=false", headers=headers)
+    assert not_overdue.status_code == 200
+    assert [t["id"] for t in not_overdue.json()] == [t2_id]
 
     searched = client.get("/api/tasks?search=Docker", headers=headers)
     assert len(searched.json()) == 1
@@ -306,7 +407,10 @@ def test_tasks_crud_toggle_filters_and_stats(client: TestClient, monkeypatch: py
         "low_priority": 1,
     }
 
-    # Verify sort order across active tasks (priority rank, due_date asc NULLS LAST, completed last)
+    # Verify sort order and pagination with multiple subtasks (selectinload prevents row multiplication)
+    client.post(f"/api/tasks/{t1_data['id']}/subtasks", headers=headers, json={"title": "Шаг 1"})
+    client.post(f"/api/tasks/{t1_data['id']}/subtasks", headers=headers, json={"title": "Шаг 2"})
+
     two_days_ago = (fixed_today - timedelta(days=2)).isoformat()
     t3_id = client.post(
         "/api/tasks",
@@ -322,6 +426,10 @@ def test_tasks_crud_toggle_filters_and_stats(client: TestClient, monkeypatch: py
     by_priority = client.get("/api/tasks?sort=priority", headers=headers)
     assert by_priority.status_code == 200
     assert [t["id"] for t in by_priority.json()] == [t1_data["id"], t4_id, t3_id, t2_id]
+
+    page_slice = client.get("/api/tasks?sort=priority&limit=2&offset=1", headers=headers)
+    assert page_slice.status_code == 200
+    assert [t["id"] for t in page_slice.json()] == [t4_id, t3_id]
 
     by_due = client.get("/api/tasks?sort=due_date", headers=headers)
     assert by_due.status_code == 200
@@ -383,9 +491,11 @@ def test_user_data_isolation_and_validation(client: TestClient):
     # User 2 cannot view, edit, toggle, or delete User 1's task, category, or subtask
     assert client.get(f"/api/tasks/{task1_id}", headers=h2).status_code == 404
     assert client.put(f"/api/tasks/{task1_id}", headers=h2, json={"title": "Взлом"}).status_code == 404
+    assert client.patch(f"/api/tasks/{task1_id}", headers=h2, json={"title": "Взлом"}).status_code == 404
     assert client.patch(f"/api/tasks/{task1_id}/toggle", headers=h2).status_code == 404
     assert client.delete(f"/api/tasks/{task1_id}", headers=h2).status_code == 404
     assert client.put(f"/api/categories/{cat1_id}", headers=h2, json={"name": "Чужая"}).status_code == 404
+    assert client.patch(f"/api/categories/{cat1_id}", headers=h2, json={"name": "Чужая"}).status_code == 404
     assert client.delete(f"/api/categories/{cat1_id}", headers=h2).status_code == 404
     assert client.patch(f"/api/subtasks/{sub1_id}/toggle", headers=h2).status_code == 404
     assert client.delete(f"/api/subtasks/{sub1_id}", headers=h2).status_code == 404
@@ -398,14 +508,38 @@ def test_user_data_isolation_and_validation(client: TestClient):
     )
     assert bad_cat_task.status_code == 404
 
-    # Blank title rejected
-    blank = client.post("/api/tasks", headers=h1, json={"title": "   "})
-    assert blank.status_code == 422
+    # Blank title, explicit null on non-nullable fields, and out-of-range IDs rejected with 422 (never 500)
+    assert client.post("/api/tasks", headers=h1, json={"title": "   "}).status_code == 422
+    assert client.patch(f"/api/tasks/{task1_id}", headers=h1, json={"title": None}).status_code == 422
+    assert client.patch(f"/api/tasks/{task1_id}", headers=h1, json={"priority": None}).status_code == 422
+    assert client.get("/api/tasks/0", headers=h1).status_code == 422
+    assert client.get("/api/tasks/-5", headers=h1).status_code == 422
+    assert client.get("/api/tasks/99999999999999999999", headers=h1).status_code == 422
+    assert client.get("/api/tasks?category_id=99999999999999999999", headers=h1).status_code == 422
+    assert client.get("/api/tasks?offset=99999999999999999999", headers=h1).status_code == 422
+    assert client.post("/api/tasks", headers=h1, json={"title": "Переполнение", "category_id": 9999999999999}).status_code == 422
+
+    # Non-ASCII digits or oversized numeric sub claims must return 401 (never 500)
+    future_exp = int((datetime.now(timezone.utc) + timedelta(minutes=15)).timestamp())
+    for bad_sub in ("١٢٣", "99999999999999999999", "0"):
+        bad_token = jwt.encode(
+            {"sub": bad_sub, "exp": future_exp},
+            settings.jwt_secret,
+            algorithm=settings.jwt_algorithm,
+        )
+        assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {bad_token}"}).status_code == 401
+
+    # Unicode username where .lower() != .casefold() logs in consistently on SQLite and PostgreSQL
+    _register_and_headers(client, "Straße", "strasse@example.com", password="secret123")
+    assert (
+        client.post("/api/auth/login", json={"login": "straße", "password": "secret123"}).status_code
+        == 200
+    )
 
 
 def test_edge_cases_password_bytes_search_escaping_and_status_conflict(client: TestClient):
-    # 40 Cyrillic characters = 80 UTF-8 bytes (> bcrypt 72-byte limit) -> clean 422
-    long_cyrillic = "пароль" * 7  # 42 Cyrillic chars = 84 bytes
+    # 42 Cyrillic chars = 84 UTF-8 bytes (> bcrypt 72-byte limit) -> clean 422 on register
+    long_cyrillic = "пароль" * 7
     resp = client.post(
         "/api/auth/register",
         json={"username": "cyr_user", "email": "cyr@example.com", "password": long_cyrillic},
@@ -437,10 +571,6 @@ def test_edge_cases_password_bytes_search_escaping_and_status_conflict(client: T
     assert conflict.status_code == 422
 
     # Expired JWT token rejected with 401
-    from datetime import datetime, timedelta, timezone
-    import jwt
-    from app.config import settings
-
     expired = jwt.encode(
         {"sub": "1", "exp": int((datetime.now(timezone.utc) - timedelta(minutes=5)).timestamp())},
         settings.jwt_secret,
@@ -455,8 +585,8 @@ def test_category_rename_conflict_task_null_clear_and_long_login(
 ):
     headers = _register_and_headers(client, "qa_user", "qa@example.com")
 
-    # Login with >72 UTF-8 byte Cyrillic password must return 401, never 500 or silent truncation
-    exact_72_bytes = "п" * 36  # 36 Cyrillic chars == 72 UTF-8 bytes
+    # Login with >72 UTF-8 bytes (Cyrillic or ASCII) returns 401 consistently
+    exact_72_bytes = "п" * 36
     _register_and_headers(client, "exact72_user", "exact72@example.com", password=exact_72_bytes)
     assert (
         client.post("/api/auth/login", json={"login": "exact72_user", "password": exact_72_bytes}).status_code
@@ -466,6 +596,13 @@ def test_category_rename_conflict_task_null_clear_and_long_login(
         client.post(
             "/api/auth/login",
             json={"login": "exact72_user", "password": f"{exact_72_bytes}а"},
+        ).status_code
+        == 401
+    )
+    assert (
+        client.post(
+            "/api/auth/login",
+            json={"login": "qa_user", "password": "a" * 73},
         ).status_code
         == 401
     )
@@ -488,7 +625,6 @@ def test_category_rename_conflict_task_null_clear_and_long_login(
     )
     assert dup_rename.status_code == 409
 
-    # Pin date.today() so the due-today boundary assertion is deterministic across midnight
     fixed_today = _pin_today(monkeypatch, date(2026, 11, 26))
 
     # Clearing nullable fields category_id and due_date via PUT -> null persisted
@@ -509,3 +645,35 @@ def test_category_rename_conflict_task_null_clear_and_long_login(
     assert cleared.json()["due_date"] is None
 
 
+def test_openapi_schema_contract(client: TestClient):
+    resp = client.get("/openapi.json")
+    assert resp.status_code == 200
+    spec = resp.json()
+    assert "BearerAuth" in spec["components"]["securitySchemes"]
+    assert "HealthOut" in spec["components"]["schemas"]
+    assert "ErrorOut" in spec["components"]["schemas"]
+
+    health_ops = spec["paths"]["/api/health"]["get"]
+    assert "503" in health_ops["responses"]
+
+    tasks_get = spec["paths"]["/api/tasks"]["get"]
+    param_names = {p["name"] for p in tasks_get["parameters"]}
+    assert {"completed", "overdue", "status", "priority", "category_id", "search", "sort", "limit", "offset"} <= param_names
+
+    assert "patch" in spec["paths"]["/api/tasks/{task_id}"]
+    assert "patch" in spec["paths"]["/api/categories/{category_id}"]
+
+    # Optional non-nullable update fields must not advertise null in OpenAPI schema
+    cat_update_schema = spec["components"]["schemas"]["CategoryUpdate"]
+    assert "required" not in cat_update_schema
+    for field_name in ("name", "color"):
+        prop = cat_update_schema["properties"][field_name]
+        assert prop.get("type") == "string"
+        assert "anyOf" not in prop
+
+    task_update_schema = spec["components"]["schemas"]["TaskUpdate"]
+    assert "required" not in task_update_schema
+    for field_name in ("title", "priority", "status", "is_completed"):
+        prop = task_update_schema["properties"][field_name]
+        assert "anyOf" not in prop
+        assert prop.get("type") != "null"

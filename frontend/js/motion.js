@@ -13,12 +13,12 @@ const PHASE_META = [
       "Задачи из заметок, чатов и почты выравниваются в один чистый список с категориями и сроками.",
   },
   {
-    chip: "02 · Приоритеты и шаги",
+    chip: "02 · Шаги",
     caption:
       "Высокий приоритет выходит наверх, а крупная задача раскрывается в пошаговый чек-лист подзадач.",
   },
   {
-    chip: "03 · Картина дня",
+    chip: "03 · Итог",
     caption:
       "Счётчики и круговой прогресс обновляются автоматически — всегда видно, что закрыто и что в работе.",
   },
@@ -76,17 +76,14 @@ function getTimeSlot(now = new Date()) {
 }
 
 function getUrgentDueLabel(now = new Date()) {
-  const slot = getTimeSlot(now);
-  if (slot === "day") return "Сегодня, 18:00";
-  if (slot === "evening") return "Сегодня, 22:00";
-  return "Завтра, 10:00";
+  return getTimeSlot(now) === "late" ? "Завтра" : "Сегодня";
 }
 
 function getSecondaryDueLabel(now = new Date()) {
   if (getTimeSlot(now) === "late") {
-    return `${formatShortFutureDate(2, now)}, 14:00`;
+    return formatShortFutureDate(2, now);
   }
-  return "Завтра, 14:00";
+  return "Завтра";
 }
 
 function getUpcomingDueLabel(now = new Date()) {
@@ -231,8 +228,6 @@ function initScrollStory() {
   if (!track) return { refresh: () => {} };
 
   const slips = Array.from(track.querySelectorAll(".stage-slip"));
-  const tabs = Array.from(track.querySelectorAll(".reel-tab"));
-  const tabFills = tabs.map((tab) => tab.querySelector(".reel-tab__meter-fill"));
   const subNodes = Array.from(track.querySelectorAll(".stage-subtask"));
 
   const reduceMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -256,15 +251,6 @@ function initScrollStory() {
   function setActiveStep(idx) {
     if (idx === activeStepIndex) return;
     activeStepIndex = idx;
-    tabs.forEach((tabEl, i) => {
-      const isCurrent = i === idx;
-      tabEl.setAttribute("data-active", String(isCurrent));
-      if (isCurrent) {
-        tabEl.setAttribute("aria-current", "step");
-      } else {
-        tabEl.removeAttribute("aria-current");
-      }
-    });
     const meta = PHASE_META[idx] || PHASE_META[0];
     if (phaseChip) phaseChip.textContent = meta.chip;
     if (phaseCaption) phaseCaption.textContent = meta.caption;
@@ -290,19 +276,6 @@ function initScrollStory() {
     if (p >= 0.72) stepIdx = 2;
     else if (p >= 0.34) stepIdx = 1;
     setActiveStep(stepIdx);
-
-    // Per-tab inline progress fill
-    const phaseBounds = [
-      [0.0, 0.34],
-      [0.34, 0.72],
-      [0.72, 1.0],
-    ];
-    tabFills.forEach((fill, idx) => {
-      if (!fill) return;
-      const [s, e] = phaseBounds[idx];
-      const val = idx < stepIdx ? 1 : idx > stepIdx ? 0 : range01(p, s, e);
-      fill.style.transform = `scaleX(${val.toFixed(4)})`;
-    });
 
     // Choreography curves across the 3 phases
     const tAlign = easeOutCubic(range01(p, 0.02, 0.24));
@@ -420,10 +393,10 @@ function initScrollStory() {
     rafId = requestAnimationFrame(tick);
   }
 
-  tabs.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const idx = Number(btn.getAttribute("data-jump-step"));
-      const target = STEP_TARGETS[idx] ?? 0.94;
+  if (phaseChip) {
+    phaseChip.addEventListener("click", () => {
+      const nextIdx = (Math.max(0, activeStepIndex) + 1) % STEP_TARGETS.length;
+      const target = STEP_TARGETS[nextIdx] ?? 0.96;
       if (reduceMotion) {
         reducedProgress = target;
         currentProgress = target;
@@ -437,7 +410,7 @@ function initScrollStory() {
       const destY = trackTop - stickyTop + target * scrollable;
       window.scrollTo({ top: destY, behavior: "smooth" });
     });
-  });
+  }
 
   window.addEventListener("scroll", computeTarget, { passive: true });
   window.addEventListener("resize", computeTarget, { passive: true });
@@ -560,11 +533,6 @@ function initSandboxDemo() {
       cb.addEventListener("change", () => {
         const hadFocus = document.activeElement === cb;
         task.done = cb.checked;
-        if (task.subtasks.length > 0) {
-          task.subtasks.forEach((s) => {
-            s.done = task.done;
-          });
-        }
         renderSandbox(hadFocus ? cb.dataset.sandboxFocus : null);
         updateMeter(
           task.done
@@ -639,7 +607,6 @@ function initSandboxDemo() {
           sCb.addEventListener("change", () => {
             const hadFocus = document.activeElement === sCb;
             sub.done = sCb.checked;
-            task.done = task.subtasks.every((s) => s.done);
             renderSandbox(hadFocus ? sCb.dataset.sandboxFocus : null);
             updateMeter(
               sub.done
@@ -756,6 +723,61 @@ function syncStaticDateLabels(now = new Date()) {
   });
 }
 
+function initBentoKeycaps() {
+  const hintEl = document.getElementById("bento-kbd-hint");
+  const keys = Array.from(document.querySelectorAll(".bento-keys .keycap"));
+  if (!hintEl || keys.length === 0) return;
+
+  keys.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      keys.forEach((other) => {
+        const active = other === btn;
+        other.classList.toggle("keycap--active", active);
+        other.setAttribute("aria-pressed", String(active));
+      });
+      const label = btn.getAttribute("data-key-label") || "";
+      hintEl.textContent = label;
+    });
+  });
+}
+
+function initPointerSpotlight() {
+  const reduceMotion =
+    window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const finePointer = window.matchMedia && window.matchMedia("(pointer: fine)").matches;
+  if (reduceMotion || !finePointer) return;
+
+  document.querySelectorAll(".spotlight-card").forEach((card) => {
+    card.addEventListener("pointermove", (ev) => {
+      const r = card.getBoundingClientRect();
+      card.style.setProperty("--mx", `${(ev.clientX - r.left).toFixed(1)}px`);
+      card.style.setProperty("--my", `${(ev.clientY - r.top).toFixed(1)}px`);
+    });
+  });
+}
+
+function initScrollReveals() {
+  const reduceMotion =
+    window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const nodes = Array.from(document.querySelectorAll(".reveal-on-scroll"));
+  if (reduceMotion || nodes.length === 0 || !("IntersectionObserver" in window)) return;
+
+  nodes.forEach((node) => node.classList.add("is-pending-reveal"));
+  const observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.remove("is-pending-reveal");
+          entry.target.classList.add("is-revealed");
+          observer.unobserve(entry.target);
+        }
+      });
+    },
+    { rootMargin: "0px 0px -8% 0px", threshold: 0.06 }
+  );
+  nodes.forEach((node) => observer.observe(node));
+}
+
 /* Expose helper namespace for app.js */
 window.plannerMotion = {
   formatRussianToday,
@@ -773,6 +795,9 @@ window.plannerMotion = {
     initThemeToggle();
     this.storyController = initScrollStory();
     this.sandboxController = initSandboxDemo();
+    initBentoKeycaps();
+    initPointerSpotlight();
+    initScrollReveals();
     this.syncLiveDates();
   },
 };

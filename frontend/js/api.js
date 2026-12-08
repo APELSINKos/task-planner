@@ -127,6 +127,10 @@ const api = {
     return this.request("/categories", { method: "POST", body: data });
   },
 
+  updateCategory(categoryId, data) {
+    return this.request(`/categories/${categoryId}`, { method: "PUT", body: data });
+  },
+
   deleteCategory(categoryId) {
     return this.request(`/categories/${categoryId}`, { method: "DELETE" });
   },
@@ -139,6 +143,9 @@ const api = {
     const query = new URLSearchParams();
     if (params.completed !== undefined && params.completed !== null) {
       query.set("completed", String(params.completed));
+    }
+    if (params.overdue !== undefined && params.overdue !== null) {
+      query.set("overdue", String(params.overdue));
     }
     if (params.status) {
       query.set("status", params.status);
@@ -154,6 +161,12 @@ const api = {
     }
     if (params.sort) {
       query.set("sort", params.sort);
+    }
+    if (params.limit !== undefined && params.limit !== null) {
+      query.set("limit", String(params.limit));
+    }
+    if (params.offset !== undefined && params.offset !== null) {
+      query.set("offset", String(params.offset));
     }
     const qs = query.toString();
     return this.request(qs ? `/tasks?${qs}` : "/tasks");

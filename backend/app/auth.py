@@ -11,8 +11,14 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
 from app.models import User
+from app.schemas import MAX_INT32_ID
 
-bearer_scheme = HTTPBearer(auto_error=False)
+bearer_scheme = HTTPBearer(
+    auto_error=False,
+    scheme_name="BearerAuth",
+    bearerFormat="JWT",
+    description="Вставьте access_token, полученный из POST /api/auth/login или POST /api/auth/register",
+)
 
 
 def hash_password(plain_password: str) -> str:
@@ -58,9 +64,14 @@ def get_current_user(
             credentials.credentials,
             settings.jwt_secret,
             algorithms=[settings.jwt_algorithm],
+            options={"require": ["sub", "exp"]},
         )
         raw_sub = payload.get("sub")
+        if not isinstance(raw_sub, str) or not raw_sub.isascii() or not raw_sub.isdigit():
+            raise auth_error
         user_id = int(raw_sub)
+        if user_id < 1 or user_id > MAX_INT32_ID:
+            raise auth_error
     except (jwt.PyJWTError, TypeError, ValueError):
         raise auth_error
 

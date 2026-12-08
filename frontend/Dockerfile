@@ -6,6 +6,7 @@ COPY css /usr/share/nginx/html/css
 COPY js /usr/share/nginx/html/js
 COPY icons /usr/share/nginx/html/icons
 COPY images /usr/share/nginx/html/images
+COPY about /usr/share/nginx/html/about
 
 EXPOSE 80
 

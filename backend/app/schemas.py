@@ -1,14 +1,25 @@
-"""Pydantic request and response schemas."""
+"""Pydantic request and response schemas with OpenAPI metadata."""
 
 from datetime import date, datetime
 import re
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, computed_field, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    computed_field,
+    field_validator,
+    model_validator,
+)
 
 PriorityType = Literal["low", "medium", "high"]
 StatusType = Literal["todo", "in_progress", "done"]
-HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+SortType = Literal["created_at", "due_date", "priority"]
+HEX_COLOR_PATTERN = r"^#[0-9a-fA-F]{6}$"
+HEX_COLOR_RE = re.compile(HEX_COLOR_PATTERN)
+MAX_INT32_ID = 2_147_483_647
 
 
 def _strip_non_empty(value: str, field_label: str) -> str:
@@ -18,10 +29,46 @@ def _strip_non_empty(value: str, field_label: str) -> str:
     return cleaned
 
 
+class ErrorOut(BaseModel):
+    detail: str = Field(
+        description="Человекочитаемое описание ошибки",
+        examples=["Задача не найдена"],
+    )
+
+
+class HealthOut(BaseModel):
+    status: Literal["ok"] = Field(description="Общее состояние API", examples=["ok"])
+    database: Literal["connected"] = Field(
+        description="Состояние подключения к PostgreSQL",
+        examples=["connected"],
+    )
+    version: str = Field(description="Версия API", examples=["1.0.0"])
+    timestamp: datetime = Field(description="Текущее серверное время (UTC)")
+
+
 class UserRegister(BaseModel):
-    username: str = Field(min_length=3, max_length=50)
-    email: EmailStr = Field(max_length=120)
-    password: str = Field(min_length=6, max_length=72)
+    username: str = Field(
+        min_length=3,
+        max_length=50,
+        description="Уникальное имя пользователя (от 3 до 50 символов)",
+        examples=["alex_kovalev"],
+    )
+    email: EmailStr = Field(
+        max_length=120,
+        description="Уникальный адрес электронной почты",
+        examples=["alex@example.com"],
+    )
+    password: str = Field(
+        min_length=6,
+        max_length=72,
+        description="Пароль (от 6 символов, не более 72 байт в UTF-8 для bcrypt)",
+        examples=["TaskUser2026!"],
+    )
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def strip_email_before(cls, v):
+        return v.strip() if isinstance(v, str) else v
 
     @field_validator("username")
     @classmethod
@@ -48,8 +95,18 @@ class UserRegister(BaseModel):
 
 
 class UserLogin(BaseModel):
-    login: str = Field(min_length=3, max_length=120)
-    password: str = Field(min_length=1, max_length=72)
+    login: str = Field(
+        min_length=1,
+        max_length=120,
+        description="Имя пользователя или email (без учёта регистра)",
+        examples=["alex_kovalev"],
+    )
+    password: str = Field(
+        min_length=1,
+        max_length=1024,
+        description="Пароль учётной записи",
+        examples=["TaskUser2026!"],
+    )
 
     @field_validator("login")
     @classmethod
@@ -60,21 +117,36 @@ class UserLogin(BaseModel):
 class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
-    username: str
-    email: str
-    created_at: datetime
+    id: int = Field(description="Уникальный идентификатор пользователя", examples=[1])
+    username: str = Field(description="Имя пользователя", examples=["alex_kovalev"])
+    email: str = Field(description="Электронная почта", examples=["alex@example.com"])
+    created_at: datetime = Field(description="Дата и время регистрации (UTC)")
 
 
 class TokenOut(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
-    user: UserOut
+    access_token: str = Field(description="Подписанный JWT-токен (HS256)")
+    token_type: str = Field(default="bearer", description="Тип токена авторизации", examples=["bearer"])
+    user: UserOut = Field(description="Данные авторизованного пользователя")
 
 
 class CategoryCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=60)
-    color: str = Field(default="#2563eb")
+    name: str = Field(
+        min_length=1,
+        max_length=60,
+        description="Название категории (уникально в рамках пользователя)",
+        examples=["Практика"],
+    )
+    color: str = Field(
+        default="#0b6a55",
+        pattern=HEX_COLOR_PATTERN,
+        description="HEX-цвет метки категории",
+        examples=["#0b6a55"],
+    )
+
+    @field_validator("color", mode="before")
+    @classmethod
+    def strip_color_before(cls, v):
+        return v.strip().lower() if isinstance(v, str) else v
 
     @field_validator("name")
     @classmethod
@@ -84,15 +156,58 @@ class CategoryCreate(BaseModel):
     @field_validator("color")
     @classmethod
     def validate_color(cls, v: str) -> str:
-        v = v.strip()
         if not HEX_COLOR_RE.match(v):
-            raise ValueError("Цвет должен быть в HEX-формате, например #2563eb")
+            raise ValueError("Цвет должен быть в HEX-формате, например #0b6a55")
         return v.lower()
 
 
+def _make_non_nullable_optional_schema(field_names: tuple[str, ...]):
+    """Expose optional update fields without advertising null in OpenAPI schema."""
+
+    def _postprocess(schema: dict) -> None:
+        props = schema.get("properties", {})
+        for field_name in field_names:
+            prop = props.get(field_name)
+            if not isinstance(prop, dict):
+                continue
+            if prop.get("default") is None:
+                prop.pop("default", None)
+            any_of = prop.get("anyOf")
+            if isinstance(any_of, list):
+                non_null = [item for item in any_of if item != {"type": "null"}]
+                if len(non_null) == 1:
+                    prop.pop("anyOf", None)
+                    for key, value in non_null[0].items():
+                        prop.setdefault(key, value)
+                elif len(non_null) > 1:
+                    prop["anyOf"] = non_null
+
+    return _postprocess
+
+
 class CategoryUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=60)
-    color: str | None = Field(default=None)
+    model_config = ConfigDict(
+        json_schema_extra=_make_non_nullable_optional_schema(("name", "color")),
+    )
+
+    name: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=60,
+        description="Новое название категории",
+        examples=["Учебная практика"],
+    )
+    color: str | None = Field(
+        default=None,
+        pattern=HEX_COLOR_PATTERN,
+        description="Новый HEX-цвет метки",
+        examples=["#7c3aed"],
+    )
+
+    @field_validator("color", mode="before")
+    @classmethod
+    def strip_color_before(cls, v):
+        return v.strip().lower() if isinstance(v, str) else v
 
     @field_validator("name")
     @classmethod
@@ -104,23 +219,35 @@ class CategoryUpdate(BaseModel):
     def validate_color(cls, v: str | None) -> str | None:
         if v is None:
             return None
-        v = v.strip()
         if not HEX_COLOR_RE.match(v):
-            raise ValueError("Цвет должен быть в HEX-формате, например #2563eb")
+            raise ValueError("Цвет должен быть в HEX-формате, например #0b6a55")
         return v.lower()
+
+    @model_validator(mode="after")
+    def reject_explicit_nulls(self) -> "CategoryUpdate":
+        if "name" in self.model_fields_set and self.name is None:
+            raise ValueError("Поле «Название категории» не может быть null")
+        if "color" in self.model_fields_set and self.color is None:
+            raise ValueError("Поле «Цвет» не может быть null")
+        return self
 
 
 class CategoryOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
-    name: str
-    color: str
-    created_at: datetime
+    id: int = Field(description="Идентификатор категории", examples=[1])
+    name: str = Field(description="Название категории", examples=["Практика"])
+    color: str = Field(description="HEX-цвет метки", examples=["#7c3aed"])
+    created_at: datetime = Field(description="Дата создания (UTC)")
 
 
 class SubtaskCreate(BaseModel):
-    title: str = Field(min_length=1, max_length=200)
+    title: str = Field(
+        min_length=1,
+        max_length=200,
+        description="Название шага (подзадачи)",
+        examples=["Проверить резервное копирование pg_dump"],
+    )
 
     @field_validator("title")
     @classmethod
@@ -131,20 +258,48 @@ class SubtaskCreate(BaseModel):
 class SubtaskOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
-    task_id: int
-    title: str
-    is_completed: bool
-    created_at: datetime
+    id: int = Field(description="Идентификатор подзадачи", examples=[10])
+    task_id: int = Field(description="Идентификатор родительской задачи", examples=[3])
+    title: str = Field(description="Название подзадачи", examples=["Прогнать pytest"])
+    is_completed: bool = Field(description="Флаг выполнения шага", examples=[False])
+    created_at: datetime = Field(description="Дата создания (UTC)")
 
 
 class TaskCreate(BaseModel):
-    title: str = Field(min_length=1, max_length=200)
-    description: str | None = Field(default=None, max_length=2000)
-    priority: PriorityType = "medium"
-    status: StatusType = "todo"
-    category_id: int | None = None
-    due_date: date | None = None
+    title: str = Field(
+        min_length=1,
+        max_length=200,
+        description="Название задачи",
+        examples=["Подготовить демонстрацию Docker Compose"],
+    )
+    description: str | None = Field(
+        default=None,
+        max_length=2000,
+        description="Подробное описание задачи (опционально)",
+        examples=["Проверить healthcheck всех контейнеров и Swagger UI /docs"],
+    )
+    priority: PriorityType = Field(
+        default="medium",
+        description="Приоритет задачи: low, medium или high",
+        examples=["high"],
+    )
+    status: StatusType = Field(
+        default="todo",
+        description="Статус выполнения: todo, in_progress или done",
+        examples=["todo"],
+    )
+    category_id: int | None = Field(
+        default=None,
+        ge=1,
+        le=MAX_INT32_ID,
+        description="ID категории текущего пользователя (или null)",
+        examples=[1],
+    )
+    due_date: date | None = Field(
+        default=None,
+        description="Срок выполнения в формате ГГГГ-ММ-ДД",
+        examples=["2026-12-15"],
+    )
 
     @field_validator("title")
     @classmethod
@@ -161,13 +316,46 @@ class TaskCreate(BaseModel):
 
 
 class TaskUpdate(BaseModel):
-    title: str | None = Field(default=None, min_length=1, max_length=200)
-    description: str | None = Field(default=None, max_length=2000)
-    priority: PriorityType | None = None
-    status: StatusType | None = None
-    is_completed: bool | None = None
-    category_id: int | None = None
-    due_date: date | None = None
+    model_config = ConfigDict(
+        json_schema_extra=_make_non_nullable_optional_schema(
+            ("title", "priority", "status", "is_completed")
+        ),
+    )
+
+    title: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=200,
+        description="Новое название задачи",
+        examples=["Обновить отчёт и презентацию"],
+    )
+    description: str | None = Field(
+        default=None,
+        max_length=2000,
+        description="Новое описание (передайте null для очистки)",
+    )
+    priority: PriorityType | None = Field(
+        default=None,
+        description="Приоритет: low, medium или high",
+    )
+    status: StatusType | None = Field(
+        default=None,
+        description="Статус: todo, in_progress или done (синхронизируется с is_completed)",
+    )
+    is_completed: bool | None = Field(
+        default=None,
+        description="Флаг выполнения (синхронизируется со status)",
+    )
+    category_id: int | None = Field(
+        default=None,
+        ge=1,
+        le=MAX_INT32_ID,
+        description="ID категории (передайте null для снятия категории)",
+    )
+    due_date: date | None = Field(
+        default=None,
+        description="Срок выполнения ГГГГ-ММ-ДД (передайте null для очистки)",
+    )
 
     @field_validator("title")
     @classmethod
@@ -182,25 +370,43 @@ class TaskUpdate(BaseModel):
         cleaned = v.strip()
         return cleaned if cleaned else None
 
+    @model_validator(mode="after")
+    def validate_update_consistency(self) -> "TaskUpdate":
+        non_nullable = {
+            "title": "Название задачи",
+            "priority": "Приоритет",
+            "status": "Статус",
+            "is_completed": "Флаг выполнения",
+        }
+        for field_name, label in non_nullable.items():
+            if field_name in self.model_fields_set and getattr(self, field_name) is None:
+                raise ValueError(f"Поле «{label}» не может быть null")
+
+        has_status = "status" in self.model_fields_set and self.status is not None
+        has_completed = "is_completed" in self.model_fields_set and self.is_completed is not None
+        if has_status and has_completed and (self.status == "done") != self.is_completed:
+            raise ValueError("Поля status и is_completed противоречат друг другу")
+        return self
+
 
 class TaskOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
-    id: int
-    user_id: int
-    category_id: int | None
-    title: str
-    description: str | None
-    priority: PriorityType
-    status: StatusType
-    is_completed: bool
-    due_date: date | None
-    created_at: datetime
-    updated_at: datetime
-    category: CategoryOut | None = None
-    subtasks: list[SubtaskOut] = Field(default_factory=list)
+    id: int = Field(description="Идентификатор задачи", examples=[1])
+    user_id: int = Field(description="Идентификатор владельца задачи", examples=[1])
+    category_id: int | None = Field(description="Идентификатор категории (или null)", examples=[1])
+    title: str = Field(description="Название задачи")
+    description: str | None = Field(description="Подробное описание")
+    priority: PriorityType = Field(description="Приоритет задачи")
+    status: StatusType = Field(description="Статус задачи")
+    is_completed: bool = Field(description="Признак завершённости")
+    due_date: date | None = Field(description="Срок выполнения")
+    created_at: datetime = Field(description="Время создания (UTC)")
+    updated_at: datetime = Field(description="Время последнего изменения (UTC)")
+    category: CategoryOut | None = Field(default=None, description="Привязанная категория")
+    subtasks: list[SubtaskOut] = Field(default_factory=list, description="Список подзадач")
 
-    @computed_field
+    @computed_field(description="Истинно, если задача не выполнена и срок выполнения уже прошёл")
     @property
     def is_overdue(self) -> bool:
         if self.is_completed or self.due_date is None:
@@ -209,10 +415,10 @@ class TaskOut(BaseModel):
 
 
 class TaskStatsOut(BaseModel):
-    total: int
-    active: int
-    completed: int
-    overdue: int
-    high_priority: int
-    medium_priority: int
-    low_priority: int
+    total: int = Field(description="Общее количество задач пользователя", examples=[6])
+    active: int = Field(description="Активные (невыполненные) задачи", examples=[4])
+    completed: int = Field(description="Выполненные задачи", examples=[2])
+    overdue: int = Field(description="Просроченные невыполненные задачи", examples=[0])
+    high_priority: int = Field(description="Задачи с высоким приоритетом", examples=[3])
+    medium_priority: int = Field(description="Задачи со средним приоритетом", examples=[2])
+    low_priority: int = Field(description="Задачи с низким приоритетом", examples=[1])

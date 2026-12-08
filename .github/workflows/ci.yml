@@ -1,5 +1,8 @@
 name: CI
 
+permissions:
+  contents: read
+
 on:
   push:
     branches: [main]
@@ -51,10 +54,11 @@ jobs:
         working-directory: backend
         env:
           TEST_DATABASE_URL: postgresql+psycopg://taskuser:taskpass_test@localhost:5432/taskplanner_test
+          ALLOW_TEST_DB_RESET: "1"
         run: pytest -v
 
   repo-checks:
-    name: Docker Compose & GitHub Pages Sync
+    name: Docker Compose Smoke & GitHub Pages Sync
     runs-on: ubuntu-latest
 
     steps:
@@ -66,6 +70,24 @@ jobs:
 
       - name: Verify frontend and docs static assets match
         run: |
-          for file in index.html css/styles.css js/app.js js/motion.js sw.js manifest.webmanifest icons/favicon.svg icons/icon-192.png icons/icon-512.png icons/og-preview.png images/hero-stage-light.webp images/hero-stage-dark.webp images/auth-visual.webp; do
+          for file in index.html about/index.html css/styles.css js/app.js js/motion.js sw.js manifest.webmanifest icons/favicon.svg icons/icon-192.png icons/icon-512.png icons/og-preview.png images/hero-stage-light.webp images/hero-stage-dark.webp images/auth-visual.webp; do
             cmp -s "frontend/$file" "docs/$file" || { echo "Mismatch: $file"; exit 1; }
           done
+
+      - name: Build and smoke-test Docker Compose stack
+        run: |
+          cp .env.example .env
+          docker compose up --build -d
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8080/api/health | grep -q '"database":"connected"'; then
+              break
+            fi
+            sleep 2
+          done
+          curl -sf http://127.0.0.1:8080/api/health | grep -q '"database":"connected"'
+          curl -sf http://127.0.0.1:8080/ | grep -q 'Планировщик задач'
+          curl -sf http://127.0.0.1:8080/about/ | grep -q 'Александр Ковалев'
+          curl -sI http://127.0.0.1:8080/about | grep -iq '^location: /about/'
+          curl -sf http://127.0.0.1:8080/docs | grep -q 'SwaggerUIBundle'
+          ./scripts/backup_db.sh
+          docker compose down -v
