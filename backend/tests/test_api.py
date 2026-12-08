@@ -13,7 +13,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.auth import hash_password
-from app.config import settings
+from app.config import Settings, settings
 from app.database import Base, configure_sqlite_connection, get_db
 import app.main as app_main
 from app.main import app
@@ -102,6 +102,7 @@ def test_healthcheck(client: TestClient):
     body = resp.json()
     assert body["status"] == "ok"
     assert body["database"] == "connected"
+    assert Settings.model_fields["app_version"].default == "1.1.0"
     assert body["version"] == settings.app_version
     assert datetime.fromisoformat(body["timestamp"].replace("Z", "+00:00"))
 
@@ -649,6 +650,24 @@ def test_openapi_schema_contract(client: TestClient):
     resp = client.get("/openapi.json")
     assert resp.status_code == 200
     spec = resp.json()
+    assert Settings.model_fields["app_version"].default == "1.1.0"
+    assert app_schemas.HealthOut.model_fields["version"].examples == ["1.1.0"]
+    assert spec["info"]["version"] == settings.app_version
+    assert [tag["name"] for tag in spec["tags"]] == [
+        "Система",
+        "Аутентификация",
+        "Категории",
+        "Задачи",
+        "Подзадачи",
+    ]
+    assert len(spec["paths"]) == 13
+    http_methods = {"get", "post", "put", "patch", "delete"}
+    operation_count = sum(
+        sum(1 for method in ops if method.lower() in http_methods)
+        for ops in spec["paths"].values()
+    )
+    assert operation_count == 20
+    assert spec["components"]["schemas"]["HealthOut"]["properties"]["version"]["examples"] == ["1.1.0"]
     assert "BearerAuth" in spec["components"]["securitySchemes"]
     assert "HealthOut" in spec["components"]["schemas"]
     assert "ErrorOut" in spec["components"]["schemas"]

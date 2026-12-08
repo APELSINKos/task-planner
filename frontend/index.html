@@ -120,6 +120,7 @@
 
       <!-- Section 1: Hero Statement + Luminous Studio Stage -->
       <section class="hero" id="top" aria-labelledby="hero-title">
+        <canvas class="hero__constellation" id="hero-constellation" aria-hidden="true"></canvas>
         <div class="container">
           <div class="hero__intro">
             <h1 class="hero__title" id="hero-title">
@@ -133,7 +134,6 @@
               <button type="button" class="btn btn--primary btn--lg" id="btn-hero-start">
                 Открыть планировщик
               </button>
-              <a class="btn btn--secondary btn--lg" href="about/" id="btn-hero-about">О разработчике</a>
             </div>
           </div>
 
@@ -155,7 +155,7 @@
               height="810"
             >
 
-            <div class="hero-window spotlight-card" id="hero-window">
+            <div class="hero-window" id="hero-window">
               <div class="hero-window__bar">
                 <div class="hero-window__meta">
                   <span class="hero-window__date" id="hero-today-date">Сегодня</span>
@@ -177,7 +177,7 @@
                     </svg>
                   </span>
                   <div class="hero-task__content">
-                    <span class="hero-task__title">Спроектировать схему PostgreSQL в 3НФ</span>
+                    <span class="hero-task__title">Спроектировать структуру данных в PostgreSQL</span>
                   </div>
                   <span class="hero-task__tag">
                     <span class="hero-task__dot" style="background:#0f766e"></span>
@@ -255,7 +255,7 @@
               </p>
 
               <!-- Pinned scrubbed architectural canvas -->
-              <div class="reel-stage spotlight-card" id="story-stage">
+              <div class="reel-stage" id="story-stage">
                 <div class="reel-stage__chrome">
                   <div class="reel-stage__dots" aria-hidden="true">
                     <span></span><span></span><span></span>
@@ -420,7 +420,7 @@
           </div>
 
           <div class="bento-grid">
-            <article class="bento-card bento-card--wide spotlight-card">
+            <article class="bento-card bento-card--wide">
               <div class="bento-card__copy">
                 <h3 class="bento-card__title">Клавиатура без лишних кликов</h3>
                 <p class="bento-card__body">
@@ -472,11 +472,11 @@
               </div>
             </article>
 
-            <article class="bento-card spotlight-card">
-              <h3 class="bento-card__title">PostgreSQL 16 в 3НФ и JWT</h3>
+            <article class="bento-card">
+              <h3 class="bento-card__title">Надёжное хранение и защита входа</h3>
               <p class="bento-card__body">
-                Строгая изоляция записей по <code>user_id</code>, хеширование <code>bcrypt</code>
-                и предсказуемые правила удаления связей.
+                В серверном режиме данные каждого пользователя изолированы в PostgreSQL 16,
+                пароли защищены хешированием bcrypt, а при удалении категории все задачи сохраняются.
               </p>
               <div class="bento-schema" aria-hidden="true">
                 <div class="bento-schema__line">
@@ -494,7 +494,7 @@
               </div>
             </article>
 
-            <article class="bento-card spotlight-card">
+            <article class="bento-card">
               <h3 class="bento-card__title">Мобильный вид, WCAG и PWA</h3>
               <p class="bento-card__body">
                 Лента и шторка категорий на смартфоне, офлайн-кэш Service Worker и полная
@@ -522,7 +522,7 @@
       <!-- Section 5: Integrated Visual Split Authentication -->
       <section class="auth-section reveal-on-scroll" id="auth-view" aria-labelledby="auth-heading">
         <div class="container">
-          <div class="auth-shell spotlight-card">
+          <div class="auth-shell">
             <div class="auth-shell__visual">
               <div class="auth-photo">
                 <img
@@ -925,8 +925,9 @@
       <p class="footer__text">Планировщик задач — FastAPI, PostgreSQL и Docker Compose</p>
       <div class="footer__links">
         <a class="footer__link" href="about/">О разработчике</a>
-        <a class="footer__link" href="/docs" target="_blank" rel="noopener noreferrer" id="footer-api-link">
-          Документация API (Swagger)
+        <a class="footer__link" href="api-docs/" id="footer-api-link">Документация API</a>
+        <a class="footer__link" href="https://github.com/APELSINKos/task-planner" target="_blank" rel="noopener noreferrer">
+          Исходный код на GitHub
         </a>
       </div>
     </div>

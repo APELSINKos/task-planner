@@ -1,0 +1,2291 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Планировщик задач API",
+    "summary": "Клиент-серверный планировщик задач с JWT-аутентификацией и PostgreSQL 16",
+    "description": "REST API для веб-приложения «Планировщик задач»: регистрация и вход по Bearer JWT (HS256), персональные цветовые категории, задачи с приоритетами и сроками, подзадачи, поиск/фильтрация/сортировка/пагинация и сводная статистика.\n\nДля проверки защищённых маршрутов в Swagger UI выполните `POST /api/auth/register` или `POST /api/auth/login`, скопируйте `access_token` и нажмите **Authorize** в правом верхнем углу.",
+    "license": {
+      "name": "MIT",
+      "url": "https://opensource.org/licenses/MIT"
+    },
+    "version": "1.1.0"
+  },
+  "paths": {
+    "/api/health": {
+      "get": {
+        "tags": [
+          "Система"
+        ],
+        "summary": "Проверка состояния API и БД",
+        "description": "Выполняет тестовый запрос `SELECT 1` к базе данных и возвращает версию сервиса и UTC-время.",
+        "operationId": "healthcheck_api_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthOut"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База данных временно недоступна",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "tags": [
+          "Аутентификация"
+        ],
+        "summary": "Регистрация пользователя и выдача JWT",
+        "description": "Создаёт учётную запись с bcrypt-хешем пароля, 3 стартовые категории и возвращает JWT-токен.",
+        "operationId": "register_api_auth_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserRegister"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт уникальности (дубликат логина, email или категории)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "Аутентификация"
+        ],
+        "summary": "Вход по логину или email",
+        "description": "Проверяет пароль (bcrypt) по логину или email без учёта регистра (включая кириллицу) и выдаёт JWT.",
+        "operationId": "login_api_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserLogin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": [
+          "Аутентификация"
+        ],
+        "summary": "Профиль текущего пользователя",
+        "description": "Возвращает публичный профиль пользователя, соответствующего переданному Bearer JWT.",
+        "operationId": "get_me_api_auth_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/categories": {
+      "get": {
+        "tags": [
+          "Категории"
+        ],
+        "summary": "Список категорий пользователя",
+        "description": "Возвращает все категории текущего пользователя, отсортированные по алфавиту.",
+        "operationId": "list_categories_api_categories_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CategoryOut"
+                  },
+                  "type": "array",
+                  "title": "Response List Categories Api Categories Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Категории"
+        ],
+        "summary": "Создание новой категории",
+        "description": "Создаёт новую цветовую категорию (имена уникальны без учёта регистра в рамках пользователя).",
+        "operationId": "create_category_api_categories_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт уникальности (дубликат логина, email или категории)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/categories/{category_id}": {
+      "put": {
+        "tags": [
+          "Категории"
+        ],
+        "summary": "Обновление категории (PUT)",
+        "description": "Переименовывает категорию и/или меняет её HEX-цвет.",
+        "operationId": "update_category_api_categories__category_id__put",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "category_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "description": "ID категории текущего пользователя",
+              "title": "Category Id"
+            },
+            "description": "ID категории текущего пользователя"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не найден или принадлежит другому пользователю",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт уникальности (дубликат логина, email или категории)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Категории"
+        ],
+        "summary": "Частичное обновление категории (PATCH)",
+        "description": "Частично обновляет название и/или цвет категории текущего пользователя.",
+        "operationId": "patch_category_api_categories__category_id__patch",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "category_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "description": "ID категории текущего пользователя",
+              "title": "Category Id"
+            },
+            "description": "ID категории текущего пользователя"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не найден или принадлежит другому пользователю",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт уникальности (дубликат логина, email или категории)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Категории"
+        ],
+        "summary": "Удаление категории",
+        "description": "Удаляет категорию. Связанные задачи сохраняются с `category_id = null` (`ON DELETE SET NULL`).",
+        "operationId": "delete_category_api_categories__category_id__delete",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "category_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "description": "ID категории текущего пользователя",
+              "title": "Category Id"
+            },
+            "description": "ID категории текущего пользователя"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не найден или принадлежит другому пользователю",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/stats": {
+      "get": {
+        "tags": [
+          "Задачи"
+        ],
+        "summary": "Сводная статистика по задачам",
+        "description": "Рассчитывает счётчики задач (всего, в работе, выполнено, просрочено, приоритеты) одним SQL-запросом.",
+        "operationId": "get_task_stats_api_tasks_stats_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskStatsOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/tasks": {
+      "get": {
+        "tags": [
+          "Задачи"
+        ],
+        "summary": "Список задач с фильтрами, сортировкой и пагинацией",
+        "description": "Возвращает задачи текущего пользователя с привязанной категорией и подзадачами.",
+        "operationId": "list_tasks_api_tasks_get",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "completed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Фильтр по завершённости (`false` — активные, `true` — выполненные)",
+              "title": "Completed"
+            },
+            "description": "Фильтр по завершённости (`false` — активные, `true` — выполненные)"
+          },
+          {
+            "name": "overdue",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Фильтр по просрочке (`true` — только просроченные невыполненные задачи)",
+              "title": "Overdue"
+            },
+            "description": "Фильтр по просрочке (`true` — только просроченные невыполненные задачи)"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "todo",
+                    "in_progress",
+                    "done"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Фильтр по статусу: `todo`, `in_progress` или `done`",
+              "title": "Status"
+            },
+            "description": "Фильтр по статусу: `todo`, `in_progress` или `done`"
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "low",
+                    "medium",
+                    "high"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Фильтр по приоритету: `low`, `medium` или `high`",
+              "title": "Priority"
+            },
+            "description": "Фильтр по приоритету: `low`, `medium` или `high`"
+          },
+          {
+            "name": "category_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Фильтр по ID категории пользователя",
+              "title": "Category Id"
+            },
+            "description": "Фильтр по ID категории пользователя"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Поиск по подстроке в названии и описании (спецсимволы `%` и `_` экранируются)",
+              "title": "Search"
+            },
+            "description": "Поиск по подстроке в названии и описании (спецсимволы `%` и `_` экранируются)"
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "created_at",
+                "due_date",
+                "priority"
+              ],
+              "type": "string",
+              "description": "Сортировка внутри активных/выполненных: `created_at`, `due_date` или `priority`",
+              "default": "created_at",
+              "title": "Sort"
+            },
+            "description": "Сортировка внутри активных/выполненных: `created_at`, `due_date` или `priority`"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 200,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Опциональный лимит записей (1–200) для постраничной загрузки",
+              "title": "Limit"
+            },
+            "description": "Опциональный лимит записей (1–200) для постраничной загрузки"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "description": "Смещение выборки при пагинации",
+              "default": 0,
+              "title": "Offset"
+            },
+            "description": "Смещение выборки при пагинации"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TaskOut"
+                  },
+                  "title": "Response List Tasks Api Tasks Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Задачи"
+        ],
+        "summary": "Создание новой задачи",
+        "description": "Создаёт задачу, проверяя принадлежность указанной категории текущему пользователю.",
+        "operationId": "create_task_api_tasks_post",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не найден или принадлежит другому пользователю",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/{task_id}": {
+      "get": {
+        "tags": [
+          "Задачи"
+        ],
+        "summary": "Детальная карточка задачи",
+        "description": "Возвращает полную карточку задачи с категорией и списком подзадач.",
+        "operationId": "get_task_api_tasks__task_id__get",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "description": "ID задачи текущего пользователя",
+              "title": "Task Id"
+            },
+            "description": "ID задачи текущего пользователя"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не найден или принадлежит другому пользователю",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Задачи"
+        ],
+        "summary": "Обновление задачи (PUT)",
+        "description": "Обновляет поля задачи, синхронизируя `status` и `is_completed`.",
+        "operationId": "update_task_api_tasks__task_id__put",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "description": "ID задачи текущего пользователя",
+              "title": "Task Id"
+            },
+            "description": "ID задачи текущего пользователя"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не найден или принадлежит другому пользователю",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Задачи"
+        ],
+        "summary": "Частичное обновление задачи (PATCH)",
+        "description": "Частично обновляет переданные поля задачи текущего пользователя.",
+        "operationId": "patch_task_api_tasks__task_id__patch",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "description": "ID задачи текущего пользователя",
+              "title": "Task Id"
+            },
+            "description": "ID задачи текущего пользователя"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не найден или принадлежит другому пользователю",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Задачи"
+        ],
+        "summary": "Удаление задачи и её подзадач",
+        "description": "Удаляет задачу и все её подзадачи (`ON DELETE CASCADE`).",
+        "operationId": "delete_task_api_tasks__task_id__delete",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "description": "ID задачи текущего пользователя",
+              "title": "Task Id"
+            },
+            "description": "ID задачи текущего пользователя"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не найден или принадлежит другому пользователю",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/{task_id}/toggle": {
+      "patch": {
+        "tags": [
+          "Задачи"
+        ],
+        "summary": "Переключение статуса выполнения задачи",
+        "description": "Атомарно переключает `is_completed` и синхронизирует `status` (`done` ↔ `todo`).",
+        "operationId": "toggle_task_api_tasks__task_id__toggle_patch",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "description": "ID задачи текущего пользователя",
+              "title": "Task Id"
+            },
+            "description": "ID задачи текущего пользователя"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не найден или принадлежит другому пользователю",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tasks/{task_id}/subtasks": {
+      "post": {
+        "tags": [
+          "Подзадачи"
+        ],
+        "summary": "Добавление подзадачи к задаче",
+        "description": "Добавляет новый шаг (подзадачу) в выбранную задачу текущего пользователя.",
+        "operationId": "create_subtask_api_tasks__task_id__subtasks_post",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "description": "ID родительской задачи",
+              "title": "Task Id"
+            },
+            "description": "ID родительской задачи"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubtaskCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubtaskOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не найден или принадлежит другому пользователю",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/subtasks/{subtask_id}/toggle": {
+      "patch": {
+        "tags": [
+          "Подзадачи"
+        ],
+        "summary": "Переключение выполнения подзадачи",
+        "description": "Атомарно переключает признак выполнения подзадачи текущего пользователя.",
+        "operationId": "toggle_subtask_api_subtasks__subtask_id__toggle_patch",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "subtask_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "description": "ID подзадачи",
+              "title": "Subtask Id"
+            },
+            "description": "ID подзадачи"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubtaskOut"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не найден или принадлежит другому пользователю",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/subtasks/{subtask_id}": {
+      "delete": {
+        "tags": [
+          "Подзадачи"
+        ],
+        "summary": "Удаление подзадачи",
+        "description": "Удаляет подзадачу текущего пользователя.",
+        "operationId": "delete_subtask_api_subtasks__subtask_id__delete",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "subtask_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "description": "ID подзадачи",
+              "title": "Subtask Id"
+            },
+            "description": "ID подзадачи"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не найден или принадлежит другому пользователю",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CategoryCreate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Название категории (уникально в рамках пользователя)",
+            "examples": [
+              "Практика"
+            ]
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Color",
+            "description": "HEX-цвет метки категории",
+            "default": "#0b6a55",
+            "examples": [
+              "#0b6a55"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "CategoryCreate"
+      },
+      "CategoryOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "description": "Идентификатор категории",
+            "examples": [
+              1
+            ]
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Название категории",
+            "examples": [
+              "Практика"
+            ]
+          },
+          "color": {
+            "type": "string",
+            "title": "Color",
+            "description": "HEX-цвет метки",
+            "examples": [
+              "#7c3aed"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Дата создания (UTC)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "color",
+          "created_at"
+        ],
+        "title": "CategoryOut"
+      },
+      "CategoryUpdate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "description": "Новое название категории",
+            "examples": [
+              "Учебная практика"
+            ]
+          },
+          "color": {
+            "type": "string",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "title": "Color",
+            "description": "Новый HEX-цвет метки",
+            "examples": [
+              "#7c3aed"
+            ]
+          }
+        },
+        "type": "object",
+        "title": "CategoryUpdate"
+      },
+      "ErrorOut": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail",
+            "description": "Человекочитаемое описание ошибки",
+            "examples": [
+              "Задача не найдена"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorOut"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthOut": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status",
+            "description": "Общее состояние API",
+            "examples": [
+              "ok"
+            ]
+          },
+          "database": {
+            "type": "string",
+            "const": "connected",
+            "title": "Database",
+            "description": "Состояние подключения к PostgreSQL",
+            "examples": [
+              "connected"
+            ]
+          },
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "Версия API",
+            "examples": [
+              "1.1.0"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Timestamp",
+            "description": "Текущее серверное время (UTC)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "database",
+          "version",
+          "timestamp"
+        ],
+        "title": "HealthOut"
+      },
+      "SubtaskCreate": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "description": "Название шага (подзадачи)",
+            "examples": [
+              "Проверить резервное копирование pg_dump"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "SubtaskCreate"
+      },
+      "SubtaskOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "description": "Идентификатор подзадачи",
+            "examples": [
+              10
+            ]
+          },
+          "task_id": {
+            "type": "integer",
+            "title": "Task Id",
+            "description": "Идентификатор родительской задачи",
+            "examples": [
+              3
+            ]
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "Название подзадачи",
+            "examples": [
+              "Прогнать pytest"
+            ]
+          },
+          "is_completed": {
+            "type": "boolean",
+            "title": "Is Completed",
+            "description": "Флаг выполнения шага",
+            "examples": [
+              false
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Дата создания (UTC)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "task_id",
+          "title",
+          "is_completed",
+          "created_at"
+        ],
+        "title": "SubtaskOut"
+      },
+      "TaskCreate": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "description": "Название задачи",
+            "examples": [
+              "Подготовить демонстрацию Docker Compose"
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Подробное описание задачи (опционально)",
+            "examples": [
+              "Проверить healthcheck всех контейнеров и Swagger UI /docs"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Priority",
+            "description": "Приоритет задачи: low, medium или high",
+            "default": "medium",
+            "examples": [
+              "high"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "todo",
+              "in_progress",
+              "done"
+            ],
+            "title": "Status",
+            "description": "Статус выполнения: todo, in_progress или done",
+            "default": "todo",
+            "examples": [
+              "todo"
+            ]
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id",
+            "description": "ID категории текущего пользователя (или null)",
+            "examples": [
+              1
+            ]
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date",
+            "description": "Срок выполнения в формате ГГГГ-ММ-ДД",
+            "examples": [
+              "2026-12-15"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "TaskCreate"
+      },
+      "TaskOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "description": "Идентификатор задачи",
+            "examples": [
+              1
+            ]
+          },
+          "user_id": {
+            "type": "integer",
+            "title": "User Id",
+            "description": "Идентификатор владельца задачи",
+            "examples": [
+              1
+            ]
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id",
+            "description": "Идентификатор категории (или null)",
+            "examples": [
+              1
+            ]
+          },
+          "title": {
+            "type": "string",
+            "title": "Title",
+            "description": "Название задачи"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Подробное описание"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Priority",
+            "description": "Приоритет задачи"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "todo",
+              "in_progress",
+              "done"
+            ],
+            "title": "Status",
+            "description": "Статус задачи"
+          },
+          "is_completed": {
+            "type": "boolean",
+            "title": "Is Completed",
+            "description": "Признак завершённости"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date",
+            "description": "Срок выполнения"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Время создания (UTC)"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At",
+            "description": "Время последнего изменения (UTC)"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategoryOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Привязанная категория"
+          },
+          "subtasks": {
+            "items": {
+              "$ref": "#/components/schemas/SubtaskOut"
+            },
+            "type": "array",
+            "title": "Subtasks",
+            "description": "Список подзадач"
+          },
+          "is_overdue": {
+            "type": "boolean",
+            "title": "Is Overdue",
+            "description": "Истинно, если задача не выполнена и срок выполнения уже прошёл",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "category_id",
+          "title",
+          "description",
+          "priority",
+          "status",
+          "is_completed",
+          "due_date",
+          "created_at",
+          "updated_at",
+          "is_overdue"
+        ],
+        "title": "TaskOut"
+      },
+      "TaskStatsOut": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Общее количество задач пользователя",
+            "examples": [
+              6
+            ]
+          },
+          "active": {
+            "type": "integer",
+            "title": "Active",
+            "description": "Активные (невыполненные) задачи",
+            "examples": [
+              4
+            ]
+          },
+          "completed": {
+            "type": "integer",
+            "title": "Completed",
+            "description": "Выполненные задачи",
+            "examples": [
+              2
+            ]
+          },
+          "overdue": {
+            "type": "integer",
+            "title": "Overdue",
+            "description": "Просроченные невыполненные задачи",
+            "examples": [
+              0
+            ]
+          },
+          "high_priority": {
+            "type": "integer",
+            "title": "High Priority",
+            "description": "Задачи с высоким приоритетом",
+            "examples": [
+              3
+            ]
+          },
+          "medium_priority": {
+            "type": "integer",
+            "title": "Medium Priority",
+            "description": "Задачи со средним приоритетом",
+            "examples": [
+              2
+            ]
+          },
+          "low_priority": {
+            "type": "integer",
+            "title": "Low Priority",
+            "description": "Задачи с низким приоритетом",
+            "examples": [
+              1
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "active",
+          "completed",
+          "overdue",
+          "high_priority",
+          "medium_priority",
+          "low_priority"
+        ],
+        "title": "TaskStatsOut"
+      },
+      "TaskUpdate": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "description": "Новое название задачи",
+            "examples": [
+              "Обновить отчёт и презентацию"
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Новое описание (передайте null для очистки)"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Priority",
+            "description": "Приоритет: low, medium или high"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "todo",
+              "in_progress",
+              "done"
+            ],
+            "title": "Status",
+            "description": "Статус: todo, in_progress или done (синхронизируется с is_completed)"
+          },
+          "is_completed": {
+            "type": "boolean",
+            "title": "Is Completed",
+            "description": "Флаг выполнения (синхронизируется со status)"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id",
+            "description": "ID категории (передайте null для снятия категории)"
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date",
+            "description": "Срок выполнения ГГГГ-ММ-ДД (передайте null для очистки)"
+          }
+        },
+        "type": "object",
+        "title": "TaskUpdate"
+      },
+      "TokenOut": {
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "title": "Access Token",
+            "description": "Подписанный JWT-токен (HS256)"
+          },
+          "token_type": {
+            "type": "string",
+            "title": "Token Type",
+            "description": "Тип токена авторизации",
+            "default": "bearer",
+            "examples": [
+              "bearer"
+            ]
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserOut",
+            "description": "Данные авторизованного пользователя"
+          }
+        },
+        "type": "object",
+        "required": [
+          "access_token",
+          "user"
+        ],
+        "title": "TokenOut"
+      },
+      "UserLogin": {
+        "properties": {
+          "login": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Login",
+            "description": "Имя пользователя или email (без учёта регистра)",
+            "examples": [
+              "alex_kovalev"
+            ]
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Password",
+            "description": "Пароль учётной записи",
+            "examples": [
+              "TaskUser2026!"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "login",
+          "password"
+        ],
+        "title": "UserLogin"
+      },
+      "UserOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id",
+            "description": "Уникальный идентификатор пользователя",
+            "examples": [
+              1
+            ]
+          },
+          "username": {
+            "type": "string",
+            "title": "Username",
+            "description": "Имя пользователя",
+            "examples": [
+              "alex_kovalev"
+            ]
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "Электронная почта",
+            "examples": [
+              "alex@example.com"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Дата и время регистрации (UTC)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "email",
+          "created_at"
+        ],
+        "title": "UserOut"
+      },
+      "UserRegister": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 3,
+            "title": "Username",
+            "description": "Уникальное имя пользователя (от 3 до 50 символов)",
+            "examples": [
+              "alex_kovalev"
+            ]
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 120,
+            "format": "email",
+            "title": "Email",
+            "description": "Уникальный адрес электронной почты",
+            "examples": [
+              "alex@example.com"
+            ]
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 72,
+            "minLength": 6,
+            "title": "Password",
+            "description": "Пароль (от 6 символов, не более 72 байт в UTF-8 для bcrypt)",
+            "examples": [
+              "TaskUser2026!"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "email",
+          "password"
+        ],
+        "title": "UserRegister"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "BearerAuth": {
+        "type": "http",
+        "description": "Вставьте access_token, полученный из POST /api/auth/login или POST /api/auth/register",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Система",
+      "description": "Проверка работоспособности API, версии сервиса и подключения к PostgreSQL."
+    },
+    {
+      "name": "Аутентификация",
+      "description": "Регистрация (создаёт 3 стартовые категории), вход по логину или email и профиль текущего пользователя по Bearer JWT (HS256)."
+    },
+    {
+      "name": "Категории",
+      "description": "Полный CRUD цветовых категорий пользователя (при удалении у задач срабатывает ON DELETE SET NULL)."
+    },
+    {
+      "name": "Задачи",
+      "description": "Полный CRUD задач, быстрое переключение выполнения, поиск, фильтрация (включая overdue), пагинация, сортировка и SQL-статистика."
+    },
+    {
+      "name": "Подзадачи",
+      "description": "Декомпозиция задач на шаги (при удалении задачи срабатывает ON DELETE CASCADE)."
+    }
+  ]
+}

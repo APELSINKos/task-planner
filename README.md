@@ -50,8 +50,8 @@
 
 | Режим | Как открыть | Хранение данных и аккаунты | Когда использовать |
 |---|---|---|---|
-| **Онлайн-демо (GitHub Pages)** | [apelsinkos.github.io/task-planner](https://apelsinkos.github.io/task-planner/) · [О разработчике](https://apelsinkos.github.io/task-planner/about/) *(24/7 без Docker)* | Раздельные локальные профили в `localStorage` с проверкой пароля (PBKDF2-SHA256 + соль), изоляцией задач и динамическими датами | Быстрый просмотр, проверка интерфейса, регистрация/вход и тестирование на смартфоне без установки |
-| **Полный стек (Docker Compose)** | `docker compose up --build -d` → `http://localhost:8080` | Реальная СУБД **PostgreSQL 16** (постоянный том `pgdata`), **FastAPI**, **Bearer JWT (HS256)**, `bcrypt`, Swagger UI (`/docs`) и бэкапы `pg_dump` | Локальная эксплуатация, проверка REST API, автотестов `pytest` и многопользовательской БД |
+| **Онлайн-демо (GitHub Pages)** | [apelsinkos.github.io/task-planner](https://apelsinkos.github.io/task-planner/) · [О разработчике](https://apelsinkos.github.io/task-planner/about/) · [Документация API](https://apelsinkos.github.io/task-planner/api-docs/) *(24/7 без Docker)* | Раздельные локальные профили в `localStorage` с проверкой пароля (PBKDF2-SHA256 + соль), изоляцией задач, динамическими датами и статическим Swagger UI (`openapi.json`) | Быстрый просмотр, проверка интерфейса, регистрация/вход, изучение OpenAPI-документации и тестирование на смартфоне без установки |
+| **Полный стек (Docker Compose)** | `docker compose up --build -d` → `http://localhost:8080` | Реальная СУБД **PostgreSQL 16** (постоянный том `pgdata`), **FastAPI**, **Bearer JWT (HS256)**, `bcrypt`, Swagger UI (`/docs` и `/api-docs/`) и бэкапы `pg_dump` | Локальная эксплуатация, проверка REST API, автотестов `pytest` и многопользовательской БД |
 
 ---
 
@@ -71,7 +71,7 @@
     <td valign="top" width="50%">
       <h3>Интерфейс, студийная графика и Motion</h3>
       <ul>
-        <li>Hero-сцена с тематическими студийными фонами WebP (светлая и тёмная версии) и плавной глубиной при прокрутке.</li>
+        <li>Hero-сцена с интерактивным созвездием частиц на <code>&lt;canvas&gt;</code>, тематическими студийными фонами WebP (светлая и тёмная версии) и плавной глубиной при прокрутке.</li>
         <li>Трёхэтапный <code>sticky scroll</code> сценарий на <code>requestAnimationFrame</code> с горизонтальными вкладками этапов и плавным демпфированием.</li>
         <li>Интерактивный мини-планировщик прямо на стартовой странице: фильтрация по категориям, отметка задач и подзадач с мгновенным пересчётом прогресса.</li>
         <li>Светлая и тёмная темы с мгновенным применением без мерцания (<code>FOUC-free</code>) и сохранением в <code>localStorage</code>.</li>
@@ -248,18 +248,22 @@ task-planner/
 │   └── requirements.txt
 ├── frontend/                   # Веб-интерфейс и обратный прокси Nginx
 │   ├── about/index.html        # Страница-визитка разработчика (/about/)
+│   ├── api-docs/               # Статическая документация REST API (/api-docs/)
+│   │   ├── index.html          # Обзор 20 операций в 5 тегах и ссылки на Swagger UI
+│   │   ├── swagger.html        # Интерактивный Swagger UI на базе ./openapi.json
+│   │   └── openapi.json        # Актуальная схема OpenAPI 3.1.0 (версия 1.1.0)
 │   ├── css/styles.css          # Дизайн-система Alpine Clarity, светлая/тёмная темы, mobile-first
 │   ├── js/api.js               # HTTP-клиент REST API (Fetch API + Bearer JWT)
-│   ├── js/motion.js            # Скролл-сценарий (rAF), песочница задач, bento-клавиши и переключение тем
+│   ├── js/motion.js            # Созвездие частиц (Canvas), скролл-сценарий (rAF), песочница, bento-клавиши и темы
 │   ├── js/app.js               # Контроллер авторизации, задач, категорий (полный CRUD), подзадач и модалок
 │   ├── icons/                  # SVG-логотип, PWA-иконки (192/512) и Open Graph превью
 │   ├── images/                 # Студийные растровые фоны WebP (светлая/тёмная hero-сцена и блок входа)
 │   ├── index.html
 │   ├── manifest.webmanifest
-│   ├── sw.js                   # Service Worker (кэш статики + офлайн-fallback для / и /about/)
+│   ├── sw.js                   # Service Worker (кэш v16 и офлайн-fallback для /, /about/ и /api-docs/)
 │   ├── nginx.conf              # Gzip, security headers, динамический DNS-прокси на backend:8000
 │   └── Dockerfile              # nginx:1.27-alpine
-├── docs/                       # Автономная сборка для GitHub Pages (включая /about/ и localStorage-адаптер)
+├── docs/                       # Автономная сборка для GitHub Pages (/about/, /api-docs/ и localStorage-адаптер)
 ├── scripts/                    # Скрипты резервного копирования и восстановления PostgreSQL (pg_dump/psql)
 │   ├── backup_db.sh
 │   ├── backup_db.ps1
@@ -290,7 +294,8 @@ docker compose ps
 |---|---|---|
 | Веб-приложение | `http://localhost:8080` | Стартовая страница и рабочая область планировщика |
 | О разработчике | `http://localhost:8080/about/` | Визитка разработчика, стек, архитектура и этапы проекта |
-| Swagger UI | `http://localhost:8080/docs` | Интерактивная спецификация OpenAPI 3.1 (20 операций, `persistAuthorization`) |
+| Документация API | `http://localhost:8080/api-docs/` | Обзор 20 операций по 5 тегам, `openapi.json` и Swagger UI (`/api-docs/swagger.html`) |
+| Swagger UI (сервер) | `http://localhost:8080/docs` | Интерактивная спецификация OpenAPI 3.1 (20 операций, `persistAuthorization`) |
 | Healthcheck | `http://localhost:8080/api/health` | Проверка API и PostgreSQL (`status`, `database`, `version`, `timestamp`) |
 
 Остановка сервисов (все профили и задачи сохраняются на диске в томе `pgdata` и восстанавливаются при повторном запуске; не используйте флаг `-v`, если не хотите очистить базу):
@@ -403,8 +408,8 @@ docker compose exec db psql -U taskuser -d postgres -c "DROP DATABASE taskplanne
 
 Workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) автоматически запускается при каждом `push` и `pull_request` в ветку `main`:
 1. Проверяет компиляцию модулей Python и прогоняет `pytest -v` (9 наборов тестов) на **SQLite** и реальном сервис-контейнере **PostgreSQL 16**.
-2. Валидирует `docker-compose.yml` и гарантирует побайтовую синхронность 14 статических файлов (включая `/about/`) между `frontend/` и `docs/`.
-3. Собирает и запускает полный стек **Docker Compose**, проверяет `/api/health`, `/`, `/about/`, `/docs` и создание бэкапа `pg_dump`.
+2. Валидирует `docker-compose.yml` и гарантирует побайтовую синхронность 17 статических файлов (включая `/about/` и `/api-docs/`) между `frontend/` и `docs/`.
+3. Собирает и запускает полный стек **Docker Compose**, проверяет `/api/health`, `/`, `/about/`, `/api-docs/`, `/api-docs/swagger.html`, `/api-docs/openapi.json`, паритет схемы со `/openapi.json`, `/docs` и создание бэкапа `pg_dump`.
 
 ### Резервное копирование и восстановление PostgreSQL
 
@@ -439,5 +444,6 @@ docker compose exec -T db psql -v ON_ERROR_STOP=1 --single-transaction -U taskus
 | [`v0.2.0`](../../tree/v0.2.0) | 16 ноября – 20 ноября | Семантическая вёрстка HTML5/CSS3/БЭМ, Fetch API, PWA-манифест и демо на GitHub Pages (PR #2) |
 | [`v0.3.0`](../../tree/v0.3.0) | 21 ноября – 23 ноября | Финальная сборка Docker Compose, скрипты `pg_dump`, QA-усиление Nginx/API/фронтенда и базовый CI (PR #3, #4) |
 | [`v1.0.0`](../../tree/v1.0.0) | 24 ноября – 26 ноября | Дизайн-система Alpine Clarity, студийная графика WebP, 3-этапный скролл-сценарий, песочница задач, тёмная тема, аудит WCAG 2.0/PWA и расширенный CI (PR #5, #6) |
+| [`v1.1.0`](../../tree/v1.1.0) | 27 ноября – 8 декабря | Страница «О разработчике», статическая документация API на GitHub Pages (`api-docs/` и Swagger UI), созвездие частиц, обновление UI и расширенный CI |
 
 Полная история изменений ведётся в [`CHANGELOG.md`](CHANGELOG.md). Проект распространяется под лицензией [MIT](LICENSE).

@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Документация REST API веб-приложения «Планировщик задач»: 20 операций OpenAPI 3.1, схема JSON и интерактивный Swagger UI.">
+  <meta name="theme-color" content="#0b6a55">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Документация API — Планировщик задач">
+  <meta property="og:description" content="Обзор маршрутов FastAPI, статическая схема OpenAPI 3.1 и Swagger UI.">
+  <meta property="og:url" content="https://apelsinkos.github.io/task-planner/api-docs/">
+  <meta property="og:image" content="https://apelsinkos.github.io/task-planner/icons/og-preview.png">
+  <title>Документация API — Планировщик задач</title>
+  <link rel="icon" href="../icons/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("task_planner_theme");
+        var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var theme = saved === "dark" || saved === "light" ? saved : (prefersDark ? "dark" : "light");
+        if (theme === "dark") {
+          document.documentElement.setAttribute("data-theme", "dark");
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="../css/styles.css">
+</head>
+<body class="page">
+  <a class="skip-link" href="#main-content">Перейти к основному содержимому</a>
+
+  <header class="topbar" id="topbar">
+    <div class="container topbar__inner">
+      <a class="topbar__brand" href="../" id="brand-link">
+        <img
+          class="topbar__logo"
+          src="../icons/favicon.svg"
+          alt="Логотип приложения Планировщик задач"
+          width="32"
+          height="32"
+        >
+        <span class="topbar__wordmark">Планировщик<span class="topbar__wordmark-ext"> задач</span></span>
+      </a>
+
+      <nav class="topbar__anchors" aria-label="Навигация по разделам">
+        <a class="topbar__link" href="../">На главную</a>
+        <a class="topbar__link" href="../about/">О разработчике</a>
+        <a class="topbar__link" href="swagger.html">Swagger UI</a>
+      </nav>
+
+      <div class="topbar__controls">
+        <button
+          type="button"
+          class="icon-btn icon-btn--quiet"
+          id="btn-theme-toggle"
+          aria-label="Переключить цветовую тему"
+          title="Переключить тему"
+        >
+          <svg class="theme-icon theme-icon--sun" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+          </svg>
+          <svg class="theme-icon theme-icon--moon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+
+        <nav class="topbar__guest" aria-label="Быстрый переход">
+          <a class="btn btn--primary btn--compact" href="../">К планировщику</a>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main class="main" id="main-content">
+    <section class="api-hero" aria-labelledby="api-docs-title">
+      <div class="container">
+        <a class="about-back" href="../">
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12.5 5L7.5 10l5 5"/>
+          </svg>
+          <span>На главную</span>
+        </a>
+
+        <h1 class="api-hero__title" id="api-docs-title">Документация REST API</h1>
+        <p class="api-hero__lead">
+          Полный справочник маршрутов FastAPI для веб-приложения «Планировщик задач» (версия <code>v1.1.0</code>,
+          спецификация OpenAPI 3.1). Защищённые запросы используют заголовок <code>Authorization: Bearer &lt;JWT&gt;</code>.
+        </p>
+
+        <div class="api-summary-strip" aria-label="Сводка по контракту API">
+          <span class="api-pill"><strong>20</strong> операций</span>
+          <span class="api-pill"><strong>13</strong> маршрутов</span>
+          <span class="api-pill"><strong>5</strong> групп (тегов)</span>
+          <span class="api-pill">OpenAPI <strong>3.1.0</strong></span>
+          <span class="api-pill">Версия <strong>v1.1.0</strong></span>
+        </div>
+
+        <div class="api-notice" role="region" aria-label="Режимы работы документации и сервера">
+          <div class="api-notice__grid">
+            <div class="api-notice__mode">
+              <h2 class="api-notice__mode-title">Статическая витрина на GitHub Pages</h2>
+              <p class="api-notice__mode-text">
+                На GitHub Pages опубликован обзор маршрутов, актуальная схема <code>openapi.json</code> и
+                интерактивный просмотрщик Swagger UI. Веб-приложение работает автономно в браузере без серверной БД.
+              </p>
+            </div>
+            <div class="api-notice__mode">
+              <h2 class="api-notice__mode-title">Живой сервер FastAPI в Docker Compose</h2>
+              <p class="api-notice__mode-text">
+                При локальном запуске стека (<code>docker compose up --build -d</code>) аккаунты, категории,
+                задачи и подзадачи сохраняются в PostgreSQL 16, а запросы выполняются напрямую через Nginx и FastAPI.
+              </p>
+            </div>
+          </div>
+
+          <div class="api-notice__actions">
+            <a class="btn btn--primary btn--compact" href="swagger.html">Открыть Swagger UI</a>
+            <a class="btn btn--secondary btn--compact" href="openapi.json">Схема API (openapi.json)</a>
+            <a
+              class="btn btn--secondary btn--compact"
+              href="/docs"
+              target="_blank"
+              rel="noopener noreferrer"
+              id="btn-live-docs"
+              hidden
+            >
+              Живой Swagger сервера (/docs)
+            </a>
+          </div>
+
+          <p class="api-notice__hint" id="api-live-hint">
+            Для отправки реальных запросов к PostgreSQL запустите Docker Compose и откройте локальный Swagger UI:
+            <code>http://localhost:8080/docs</code>.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section class="api-catalog" aria-label="Таблица маршрутов REST API">
+      <div class="container">
+        <div class="api-groups">
+
+          <!-- Group 1: Система -->
+          <article class="api-group">
+            <header class="api-group__head">
+              <h2 class="api-group__title">Система</h2>
+              <p class="api-group__desc">Проверка работоспособности API, версии сервиса и подключения к PostgreSQL.</p>
+            </header>
+            <table class="api-routes">
+              <thead>
+                <tr>
+                  <th scope="col">Маршрут</th>
+                  <th scope="col">Доступ</th>
+                  <th scope="col">Назначение и детали</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>
+                    <div class="api-route__endpoint">
+                      <span class="api-method api-method--get">GET</span>
+                      <code class="api-path">/api/health</code>
+                    </div>
+                  </td>
+                  <td><span class="api-auth api-auth--public">Публичный</span></td>
+                  <td>
+                    <p class="api-route__summary">Проверка состояния API и БД</p>
+                    <p class="api-route__note">Выполняет <code>SELECT 1</code>, возвращает <code>status</code>, <code>database</code>, <code>version</code> и UTC-время (HTTP 503 при сбое БД).</p>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </article>
+
+          <!-- Group 2: Аутентификация -->
+          <article class="api-group">
+            <header class="api-group__head">
+              <h2 class="api-group__title">Аутентификация</h2>
+              <p class="api-group__desc">Регистрация, вход по логину или email и профиль пользователя по Bearer JWT (HS256).</p>
+            </header>
+            <table class="api-routes">
+              <thead>
+                <tr>
+                  <th scope="col">Маршрут</th>
+                  <th scope="col">Доступ</th>
+                  <th scope="col">Назначение и детали</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>
+                    <div class="api-route__endpoint">
+                      <span class="api-method api-method--post">POST</span>
+                      <code class="api-path">/api/auth/register</code>
+                    </div>
+                  </td>
+                  <td><span class="api-auth api-auth--public">Публичный</span></td>
+                  <td>
+                    <p class="api-route__summary">Регистрация пользователя и выдача JWT</p>
+                    <p class="api-route__note">Создаёт аккаунт с bcrypt-хешем пароля и 3 стартовыми категориями («Учёба», «Работа», «Личное»); HTTP 201 или 409 при дубликате.</p>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <div class="api-route__endpoint">
+                      <span class="api-method api-method--post">POST</span>
+                      <code class="api-path">/api/auth/login</code>
+                    </div>
+                  </td>
+                  <td><span class="api-auth api-auth--public">Публичный</span></td>
+                  <td>
+                    <p class="api-route__summary">Вход по логину или email</p>
+                    <p class="api-route__note">Проверяет пароль (bcrypt) без учёта регистра логина/email и возвращает JWT-токен доступа (HTTP 401 при ошибке).</p>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <div class="api-route__endpoint">
+                      <span class="api-method api-method--get">GET</span>
+                      <code class="api-path">/api/auth/me</code>
+                    </div>
+                  </td>
+                  <td><span class="api-auth api-auth--jwt">Bearer JWT</span></td>
+                  <td>
+                    <p class="api-route__summary">Профиль текущего пользователя</p>
+                    <p class="api-route__note">Возвращает публичный профиль пользователя, соответствующего переданному Bearer JWT.</p>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </article>
+
+          <!-- Group 3: Категории -->
+          <article class="api-group">
+            <header class="api-group__head">
+              <h2 class="api-group__title">Категории</h2>
+              <p class="api-group__desc">Персональные цветовые категории пользователя (при удалении у задач срабатывает ON DELETE SET NULL).</p>
+            </header>
+            <table class="api-routes">
+              <thead>
+                <tr>
+                  <th scope="col">Маршрут</th>
+                  <th scope="col">Доступ</th>
+                  <th scope="col">Назначение и детали</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>
+                    <div class="api-route__endpoint">
+                      <span class="api-method api-method--get">GET</span>
+                      <code class="api-path">/api/categories</code>
+                    </div>
+                  </td>
+                  <td><span class="api-auth api-auth--jwt">Bearer JWT</span></td>
+                  <td>
+                    <p class="api-route__summary">Список категорий пользователя</p>
+                    <p class="api-route__note">Возвращает все категории текущего пользователя, отсортированные по алфавиту.</p>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <div class="api-route__endpoint">
+                      <span class="api-method api-method--post">POST</span>
+                      <code class="api-path">/api/categories</code>
+                    </div>
+                  </td>
+                  <td><span class="api-auth api-auth--jwt">Bearer JWT</span></td>
+                  <td>
+                    <p class="api-route__summary">Создание новой категории</p>
+                    <p class="api-route__note">Создаёт категорию с HEX-цветом <code>#RRGGBB</code>; имена уникальны без учёта регистра (HTTP 201 или 409).</p>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <div class="api-route__endpoint">
+                      <span class="api-method api-method--put">PUT</span>
+                      <code class="api-path">/api/categories/{category_id}</code>
+                    </div>
+                  </td>
+                  <td><span class="api-auth api-auth--jwt">Bearer JWT</span></td>
+                  <td>
+                    <p class="api-route__summary">Обновление категории (PUT)</p>
+                    <p class="api-route__note">Переименовывает категорию и/или меняет её HEX-цвет (HTTP 404 для чужой категории, 409 при дубликате).</p>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <div class="api-route__endpoint">
+                      <span class="api-method api-method--patch">PATCH</span>
+                      <code class="api-path">/api/categories/{category_id}</code>
+                    </div>
+                  </td>
+                  <td><span class="api-auth api-auth--jwt">Bearer JWT</span></td>
+                  <td>
+                    <p class="api-route__summary">Частичное обновление категории (PATCH)</p>
+                    <p class="api-route__note">Обновляет только переданные поля (<code>name</code> и/или <code>color</code>) категории текущего пользователя.</p>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <div class="api-route__endpoint">
+                      <span class="api-method api-method--delete">DELETE</span>
+                      <code class="api-path">/api/categories/{category_id}</code>
+                    </div>
+                  </td>
+                  <td><span class="api-auth api-auth--jwt">Bearer JWT</span></td>
+                  <td>
+                    <p class="api-route__summary">Удаление категории</p>
+                    <p class="api-route__note">Удаляет категорию (HTTP 204); у связанных задач <code>category_id</code> автоматически обнуляется.</p>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </article>
+
+          <!-- Group 4: Задачи -->
+          <article class="api-group">
+            <header class="api-group__head">
+              <h2 class="api-group__title">Задачи</h2>
+              <p class="api-group__desc">Полный CRUD задач, переключение статуса, фильтры, пагинация, сортировка и SQL-статистика.</p>
+            </header>
+            <table class="api-routes">
+              <thead>
+                <tr>
+                  <th scope="col">Маршрут</th>
+                  <th scope="col">Доступ</th>
+                  <th scope="col">Назначение и детали</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>
+                    <div class="api-route__endpoint">
+                      <span class="api-method api-method--get">GET</span>
+                      <code class="api-path">/api/tasks/stats</code>
+                    </div>
+                  </td>
+                  <td><span class="api-auth api-auth--jwt">Bearer JWT</span></td>
+                  <td>
+                    <p class="api-route__summary">Сводная статистика по задачам</p>
+                    <p class="api-route__note">Рассчитывает <code>total</code>, <code>active</code>, <code>completed</code>, <code>overdue</code> и разбивку по приоритетам одним SQL-запросом.</p>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <div class="api-route__endpoint">
+                      <span class="api-method api-method--get">GET</span>
+                      <code class="api-path">/api/tasks</code>
+                    </div>
+                  </td>
+                  <td><span class="api-auth api-auth--jwt">Bearer JWT</span></td>
+                  <td>
+                    <p class="api-route__summary">Список задач с фильтрами, сортировкой и пагинацией</p>
+                    <p class="api-route__note">Параметры: <code>completed</code>, <code>overdue</code>, <code>status</code>, <code>priority</code>, <code>category_id</code>, <code>search</code>, <code>sort</code> (<code>created_at</code> | <code>due_date</code> | <code>priority</code>), <code>limit</code>, <code>offset</code>.</p>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <div class="api-route__endpoint">
+                      <span class="api-method api-method--post">POST</span>
+                      <code class="api-path">/api/tasks</code>
+                    </div>
+                  </td>
+                  <td><span class="api-auth api-auth--jwt">Bearer JWT</span></td>
+                  <td>
+                    <p class="api-route__summary">Создание новой задачи</p>
+                    <p class="api-route__note">Создаёт задачу (HTTP 201), проверяя принадлежность выбранной категории текущему пользователю.</p>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <div class="api-route__endpoint">
+                      <span class="api-method api-method--get">GET</span>
+                      <code class="api-path">/api/tasks/{task_id}</code>
+                    </div>
+                  </td>
+                  <td><span class="api-auth api-auth--jwt">Bearer JWT</span></td>
+                  <td>
+                    <p class="api-route__summary">Детальная карточка задачи</p>
+                    <p class="api-route__note">Возвращает полную карточку задачи с привязанной категорией и списком подзадач.</p>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <div class="api-route__endpoint">
+                      <span class="api-method api-method--put">PUT</span>
+                      <code class="api-path">/api/tasks/{task_id}</code>
+                    </div>
+                  </td>
+                  <td><span class="api-auth api-auth--jwt">Bearer JWT</span></td>
+                  <td>
+                    <p class="api-route__summary">Обновление задачи (PUT)</p>
+                    <p class="api-route__note">Обновляет поля задачи, синхронизируя <code>status</code> и флаг <code>is_completed</code>.</p>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <div class="api-route__endpoint">
+                      <span class="api-method api-method--patch">PATCH</span>
+                      <code class="api-path">/api/tasks/{task_id}</code>
+                    </div>
+                  </td>
+                  <td><span class="api-auth api-auth--jwt">Bearer JWT</span></td>
+                  <td>
+                    <p class="api-route__summary">Частичное обновление задачи (PATCH)</p>
+                    <p class="api-route__note">Обновляет только переданные поля задачи текущего пользователя.</p>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <div class="api-route__endpoint">
+                      <span class="api-method api-method--patch">PATCH</span>
+                      <code class="api-path">/api/tasks/{task_id}/toggle</code>
+                    </div>
+                  </td>
+                  <td><span class="api-auth api-auth--jwt">Bearer JWT</span></td>
+                  <td>
+                    <p class="api-route__summary">Переключение статуса выполнения задачи</p>
+                    <p class="api-route__note">Атомарно переключает <code>is_completed</code> и синхронизирует <code>status</code> (<code>done</code> ↔ <code>todo</code>).</p>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <div class="api-route__endpoint">
+                      <span class="api-method api-method--delete">DELETE</span>
+                      <code class="api-path">/api/tasks/{task_id}</code>
+                    </div>
+                  </td>
+                  <td><span class="api-auth api-auth--jwt">Bearer JWT</span></td>
+                  <td>
+                    <p class="api-route__summary">Удаление задачи и её подзадач</p>
+                    <p class="api-route__note">Удаляет задачу и все связанные подзадачи через <code>ON DELETE CASCADE</code> (HTTP 204).</p>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </article>
+
+          <!-- Group 5: Подзадачи -->
+          <article class="api-group">
+            <header class="api-group__head">
+              <h2 class="api-group__title">Подзадачи</h2>
+              <p class="api-group__desc">Декомпозиция задач на шаги (при удалении задачи срабатывает ON DELETE CASCADE).</p>
+            </header>
+            <table class="api-routes">
+              <thead>
+                <tr>
+                  <th scope="col">Маршрут</th>
+                  <th scope="col">Доступ</th>
+                  <th scope="col">Назначение и детали</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>
+                    <div class="api-route__endpoint">
+                      <span class="api-method api-method--post">POST</span>
+                      <code class="api-path">/api/tasks/{task_id}/subtasks</code>
+                    </div>
+                  </td>
+                  <td><span class="api-auth api-auth--jwt">Bearer JWT</span></td>
+                  <td>
+                    <p class="api-route__summary">Добавление подзадачи к задаче</p>
+                    <p class="api-route__note">Добавляет новый шаг (подзадачу) в выбранную задачу текущего пользователя (HTTP 201).</p>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <div class="api-route__endpoint">
+                      <span class="api-method api-method--patch">PATCH</span>
+                      <code class="api-path">/api/subtasks/{subtask_id}/toggle</code>
+                    </div>
+                  </td>
+                  <td><span class="api-auth api-auth--jwt">Bearer JWT</span></td>
+                  <td>
+                    <p class="api-route__summary">Переключение выполнения подзадачи</p>
+                    <p class="api-route__note">Атомарно переключает признак выполнения подзадачи текущего пользователя.</p>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <div class="api-route__endpoint">
+                      <span class="api-method api-method--delete">DELETE</span>
+                      <code class="api-path">/api/subtasks/{subtask_id}</code>
+                    </div>
+                  </td>
+                  <td><span class="api-auth api-auth--jwt">Bearer JWT</span></td>
+                  <td>
+                    <p class="api-route__summary">Удаление подзадачи</p>
+                    <p class="api-route__note">Удаляет шаг из списка подзадач текущего пользователя (HTTP 204).</p>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </article>
+
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer__inner">
+      <p class="footer__text">Планировщик задач — FastAPI, PostgreSQL и Docker Compose</p>
+      <div class="footer__links">
+        <a class="footer__link" href="../">Планировщик</a>
+        <a class="footer__link" href="../about/">О разработчике</a>
+        <a class="footer__link" href="swagger.html">Swagger UI</a>
+        <a class="footer__link" href="https://github.com/APELSINKos/task-planner" target="_blank" rel="noopener noreferrer">
+          Репозиторий GitHub
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var THEME_KEY = "task_planner_theme";
+      var btn = document.getElementById("btn-theme-toggle");
+
+      function applyTheme(theme) {
+        if (theme === "dark") {
+          document.documentElement.setAttribute("data-theme", "dark");
+          if (btn) {
+            btn.setAttribute("aria-label", "Включить светлую тему");
+            btn.setAttribute("title", "Светлая тема");
+          }
+        } else {
+          document.documentElement.removeAttribute("data-theme");
+          if (btn) {
+            btn.setAttribute("aria-label", "Включить тёмную тему");
+            btn.setAttribute("title", "Тёмная тема");
+          }
+        }
+        var metaTheme = document.querySelector('meta[name="theme-color"]');
+        if (metaTheme) {
+          metaTheme.setAttribute("content", theme === "dark" ? "#0c100f" : "#0b6a55");
+        }
+      }
+
+      applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
+
+      if (btn) {
+        btn.addEventListener("click", function () {
+          var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+          try {
+            localStorage.setItem(THEME_KEY, next);
+          } catch (_e) {}
+          applyTheme(next);
+        });
+      }
+
+      var liveBtn = document.getElementById("btn-live-docs");
+      var liveHint = document.getElementById("api-live-hint");
+
+      function detectLiveServer() {
+        if (
+          location.protocol === "file:" ||
+          location.hostname.endsWith("github.io") ||
+          typeof fetch !== "function"
+        ) {
+          return Promise.resolve(false);
+        }
+        var controller = typeof AbortController === "function" ? new AbortController() : null;
+        var timer = controller ? setTimeout(function () { controller.abort(); }, 1500) : null;
+        var opts = { cache: "no-store" };
+        if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+          if (timer) clearTimeout(timer);
+          opts.signal = AbortSignal.timeout(1500);
+        } else if (controller) {
+          opts.signal = controller.signal;
+        }
+        return fetch("../api/health", opts)
+          .then(function (res) {
+            if (!res.ok) return false;
+            return res.json().then(function (data) {
+              return Boolean(data && data.status === "ok");
+            });
+          })
+          .catch(function () {
+            return false;
+          })
+          .finally(function () {
+            if (timer) clearTimeout(timer);
+          });
+      }
+
+      detectLiveServer().then(function (isLiveServer) {
+        if (!isLiveServer) return;
+        if (liveBtn) liveBtn.hidden = false;
+        if (liveHint) {
+          liveHint.innerHTML =
+            'Вы открыли приложение с сервера: живой Swagger UI с выполнением запросов к PostgreSQL доступен по адресу <a class="about-spec__link" href="/docs" target="_blank" rel="noopener noreferrer">/docs</a>.';
+        }
+      });
+
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", function () {
+          navigator.serviceWorker.register("../sw.js").catch(function () {});
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

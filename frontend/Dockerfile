@@ -7,6 +7,7 @@ COPY js /usr/share/nginx/html/js
 COPY icons /usr/share/nginx/html/icons
 COPY images /usr/share/nginx/html/images
 COPY about /usr/share/nginx/html/about
+COPY api-docs /usr/share/nginx/html/api-docs
 
 EXPOSE 80
 

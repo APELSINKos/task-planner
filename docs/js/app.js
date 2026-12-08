@@ -65,7 +65,6 @@ const el = {
   btnSandboxOpen: document.getElementById("btn-sandbox-open"),
   authDemoWrap: document.getElementById("auth-demo-wrap"),
   btnAuthDemo: document.getElementById("btn-auth-demo"),
-  footerApiLink: document.getElementById("footer-api-link"),
 
   globalError: document.getElementById("global-error"),
   globalErrorText: document.getElementById("global-error-text"),
@@ -382,8 +381,15 @@ function updateTopbarMode() {
       : "Открыть планировщик";
   }
 
-  if (window.plannerMotion && window.plannerMotion.storyController) {
-    requestAnimationFrame(() => window.plannerMotion.storyController.refresh());
+  if (window.plannerMotion) {
+    requestAnimationFrame(() => {
+      if (window.plannerMotion.storyController) {
+        window.plannerMotion.storyController.refresh();
+      }
+      if (window.plannerMotion.constellationController) {
+        window.plannerMotion.constellationController.refresh();
+      }
+    });
   }
 }
 
@@ -2088,10 +2094,6 @@ async function initSession() {
     const authSub = document.querySelector(".auth-card__sub");
     if (authSub) {
       authSub.textContent = "Локальные профили в браузере · проверка пароля и изоляция данных";
-    }
-    if (el.footerApiLink) {
-      el.footerApiLink.href = "https://github.com/APELSINKos/task-planner";
-      el.footerApiLink.textContent = "Исходный код на GitHub";
     }
   }
 

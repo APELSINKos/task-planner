@@ -70,7 +70,7 @@ jobs:
 
       - name: Verify frontend and docs static assets match
         run: |
-          for file in index.html about/index.html css/styles.css js/app.js js/motion.js sw.js manifest.webmanifest icons/favicon.svg icons/icon-192.png icons/icon-512.png icons/og-preview.png images/hero-stage-light.webp images/hero-stage-dark.webp images/auth-visual.webp; do
+          for file in index.html about/index.html api-docs/index.html api-docs/swagger.html api-docs/openapi.json css/styles.css js/app.js js/motion.js sw.js manifest.webmanifest icons/favicon.svg icons/icon-192.png icons/icon-512.png icons/og-preview.png images/hero-stage-light.webp images/hero-stage-dark.webp images/auth-visual.webp; do
             cmp -s "frontend/$file" "docs/$file" || { echo "Mismatch: $file"; exit 1; }
           done
 
@@ -88,6 +88,10 @@ jobs:
           curl -sf http://127.0.0.1:8080/ | grep -q 'Планировщик задач'
           curl -sf http://127.0.0.1:8080/about/ | grep -q 'Александр Ковалев'
           curl -sI http://127.0.0.1:8080/about | grep -iq '^location: /about/'
+          curl -sf http://127.0.0.1:8080/api-docs/ | grep -q 'Документация REST API'
+          curl -sI http://127.0.0.1:8080/api-docs | grep -iq '^location: /api-docs/'
+          curl -sf http://127.0.0.1:8080/api-docs/swagger.html | grep -q 'SwaggerUIBundle'
+          python3 -c 'import json, urllib.request; live = json.loads(urllib.request.urlopen("http://127.0.0.1:8080/openapi.json").read()); served = json.loads(urllib.request.urlopen("http://127.0.0.1:8080/api-docs/openapi.json").read()); assert live == served, "OpenAPI mismatch between /openapi.json and /api-docs/openapi.json"; assert live["info"]["version"] == "1.1.0", live["info"]["version"]'
           curl -sf http://127.0.0.1:8080/docs | grep -q 'SwaggerUIBundle'
           ./scripts/backup_db.sh
           docker compose down -v

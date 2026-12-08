@@ -42,7 +42,7 @@ class HealthOut(BaseModel):
         description="Состояние подключения к PostgreSQL",
         examples=["connected"],
     )
-    version: str = Field(description="Версия API", examples=["1.0.0"])
+    version: str = Field(description="Версия API", examples=["1.1.0"])
     timestamp: datetime = Field(description="Текущее серверное время (UTC)")
 
 

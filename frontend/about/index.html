@@ -97,7 +97,7 @@
             <p class="about-hero__lead">
               Студент 3 курса РТУ МИРЭА (Институт информационных технологий, кафедра МОСИТ,
               группа ИКБО-63-24, направление 09.03.04 «Программная инженерия»). Проектирую
-              и собираю клиент-серверные веб-приложения целиком — от реляционной базы в 3НФ
+              и собираю клиент-серверные веб-приложения целиком — от надёжной базы данных PostgreSQL
               и REST API до адаптивного интерфейса и воспроизводимой сборки в Docker Compose.
             </p>
 
@@ -115,13 +115,13 @@
           </div>
 
           <!-- Tool-Grade Spec Card -->
-          <aside class="about-spec spotlight-card" aria-label="Паспорт разработчика и проекта">
+          <aside class="about-spec" aria-label="Паспорт разработчика и проекта">
             <div class="about-spec__bar">
               <span class="about-spec__dots" aria-hidden="true"><span></span><span></span><span></span></span>
               <span class="about-spec__file">profile.spec</span>
               <span class="about-spec__status">
                 <span class="about-spec__pulse" aria-hidden="true"></span>
-                <span>v1.0.0</span>
+                <span>v1.1.0</span>
               </span>
             </div>
 
@@ -144,7 +144,7 @@
               </div>
               <div class="about-spec__row">
                 <dt>Проект</dt>
-                <dd>Вариант № 13 — «Планировщик задач»</dd>
+                <dd>Веб-приложение «Планировщик задач»</dd>
               </div>
               <div class="about-spec__row">
                 <dt>GitHub</dt>
@@ -176,19 +176,19 @@
 
         <!-- Concrete Project Metrics Strip -->
         <div class="about-metrics" role="region" aria-label="Ключевые показатели проекта">
-          <div class="about-metric spotlight-card">
+          <div class="about-metric">
             <strong class="about-metric__num">20</strong>
             <span class="about-metric__label">операций REST API в OpenAPI 3.1</span>
           </div>
-          <div class="about-metric spotlight-card">
+          <div class="about-metric">
             <strong class="about-metric__num">4</strong>
-            <span class="about-metric__label">таблицы PostgreSQL 16 в 3НФ</span>
+            <span class="about-metric__label">связанные таблицы в PostgreSQL 16</span>
           </div>
-          <div class="about-metric spotlight-card">
+          <div class="about-metric">
             <strong class="about-metric__num">3</strong>
             <span class="about-metric__label">Docker-контейнера с healthcheck</span>
           </div>
-          <div class="about-metric spotlight-card">
+          <div class="about-metric">
             <strong class="about-metric__num">0</strong>
             <span class="about-metric__label">сторонних JS-библиотек на клиенте</span>
           </div>
@@ -208,35 +208,45 @@
         </div>
 
         <div class="about-stack">
-          <article class="about-stack__row spotlight-card">
+          <article class="about-stack__row">
             <div class="about-stack__head">
               <span class="about-stack__idx">01</span>
               <h3 class="about-stack__title">Серверная часть и данные</h3>
             </div>
             <p class="about-stack__desc">
-              Проектирование реляционных схем в третьей нормальной форме, синхронный FastAPI,
-              аутентификация Bearer JWT (HS256), хеширование паролей bcrypt, изоляция записей по
-              <code>user_id</code> и SQL-агрегация статистики.
+              В этом проекте: проектирование связанных таблиц и ограничений целостности в PostgreSQL 16,
+              синхронный FastAPI, аутентификация Bearer JWT (HS256), хеширование паролей bcrypt,
+              изоляция записей по <code>user_id</code> и SQL-агрегация статистики. В других открытых
+              репозиториях GitHub: миграции Alembic, кэширование и очереди Redis + Celery, векторный
+              поиск <code>pgvector</code>, хеширование Argon2id и боты на <code>aiogram 3</code>.
             </p>
             <ul class="about-tags" aria-label="Технологии бэкенда">
-              <li>Python 3.12</li>
+              <li>Python 3.12+</li>
               <li>FastAPI</li>
               <li>SQLAlchemy 2</li>
               <li>Pydantic v2</li>
               <li>PostgreSQL 16</li>
               <li>PyJWT · bcrypt</li>
+              <li>Alembic</li>
+              <li>Redis</li>
+              <li>Celery</li>
+              <li>pgvector</li>
+              <li>aiogram 3</li>
+              <li>Argon2id</li>
             </ul>
           </article>
 
-          <article class="about-stack__row spotlight-card">
+          <article class="about-stack__row">
             <div class="about-stack__head">
               <span class="about-stack__idx">02</span>
               <h3 class="about-stack__title">Интерфейс, доступность и PWA</h3>
             </div>
             <p class="about-stack__desc">
-              Семантическая вёрстка HTML5, БЭМ, mobile-first адаптация от 320px до широких
-              экранов, контрастность WCAG 2.0 AA, замкнутый фокус в модалках, горячие клавиши,
+              В этом проекте: семантическая вёрстка HTML5, БЭМ, mobile-first адаптация от 320px до
+              широких экранов, контрастность WCAG 2.0 AA, замкнутый фокус в модалках, горячие клавиши,
               офлайн-кэш Service Worker и нативная анимация на <code>requestAnimationFrame</code>.
+              В других открытых репозиториях GitHub: компонентные интерфейсы на TypeScript, React 19,
+              Next.js и Tailwind CSS со сборкой Vite, а также Android-интерфейсы на Kotlin и Jetpack Compose.
             </p>
             <ul class="about-tags" aria-label="Технологии фронтенда">
               <li>HTML5 · WAI-ARIA</li>
@@ -244,18 +254,26 @@
               <li>ES6+ Fetch API</li>
               <li>WCAG 2.0 AA / 2.1</li>
               <li>PWA · Service Worker</li>
+              <li>TypeScript</li>
+              <li>React 19</li>
+              <li>Next.js</li>
+              <li>Tailwind CSS</li>
+              <li>Vite</li>
+              <li>Kotlin · Jetpack Compose</li>
             </ul>
           </article>
 
-          <article class="about-stack__row spotlight-card">
+          <article class="about-stack__row">
             <div class="about-stack__head">
               <span class="about-stack__idx">03</span>
               <h3 class="about-stack__title">Инфраструктура, CI и тестирование</h3>
             </div>
             <p class="about-stack__desc">
-              Изолированная сеть Docker Compose, обратный прокси Nginx с динамическим DNS,
-              непривилегированный запуск контейнера API, автоматические тесты <code>pytest</code>
-              на SQLite и PostgreSQL 16, GitHub Actions CI и резервное копирование <code>pg_dump</code>.
+              В этом проекте: изолированная сеть Docker Compose, обратный прокси Nginx с динамическим DNS,
+              непривилегированный запуск контейнера API, автотесты <code>pytest</code> на SQLite и
+              PostgreSQL 16, GitHub Actions CI, GitHub Pages и резервное копирование <code>pg_dump</code>.
+              В других открытых репозиториях GitHub: E2E-сценарии Playwright, юнит-тесты Vitest,
+              статический анализ <code>ruff</code> и <code>mypy</code>, а также метрики Prometheus.
             </p>
             <ul class="about-tags" aria-label="Технологии DevOps">
               <li>Docker Compose</li>
@@ -264,6 +282,10 @@
               <li>GitHub Actions CI</li>
               <li>GitHub Pages</li>
               <li>pg_dump / psql</li>
+              <li>Playwright</li>
+              <li>Vitest</li>
+              <li>ruff · mypy</li>
+              <li>Prometheus</li>
             </ul>
           </article>
         </div>
@@ -281,7 +303,7 @@
         </div>
 
         <div class="about-arch-grid">
-          <article class="about-arch-card spotlight-card">
+          <article class="about-arch-card">
             <h3 class="about-arch-card__title">Два независимых контура запуска</h3>
             <p class="about-arch-card__body">
               Полный стек поднимается локально одной командой через Docker Compose (Nginx → FastAPI
@@ -291,7 +313,7 @@
             </p>
           </article>
 
-          <article class="about-arch-card spotlight-card">
+          <article class="about-arch-card">
             <h3 class="about-arch-card__title">Безопасность и целостность данных</h3>
             <p class="about-arch-card__body">
               Порты PostgreSQL и FastAPI закрыты от внешней сети. Удаление категории сохраняет
@@ -315,7 +337,7 @@
         </div>
 
         <ol class="about-timeline">
-          <li class="about-timeline__item spotlight-card">
+          <li class="about-timeline__item">
             <span class="about-timeline__step">Этап 1 · Анализ и планирование</span>
             <h3 class="about-timeline__title">Требования, User Stories, MoSCoW и риски</h3>
             <p class="about-timeline__body">
@@ -325,16 +347,16 @@
             </p>
           </li>
 
-          <li class="about-timeline__item spotlight-card">
+          <li class="about-timeline__item">
             <span class="about-timeline__step">Этап 2 · Бэкенд и база данных</span>
-            <h3 class="about-timeline__title">PostgreSQL 16 (3НФ), REST API и JWT</h3>
+            <h3 class="about-timeline__title">PostgreSQL 16, REST API и JWT</h3>
             <p class="about-timeline__body">
               Проектирование 4 связанных таблиц, реализация REST API с документацией OpenAPI 3.1,
               аутентификации JWT + bcrypt, фильтрации, сортировки, автотестов pytest и Code-Review.
             </p>
           </li>
 
-          <li class="about-timeline__item spotlight-card">
+          <li class="about-timeline__item">
             <span class="about-timeline__step">Этап 3 · Интерфейс и мобильная версия</span>
             <h3 class="about-timeline__title">Адаптивная вёрстка, WCAG 2.0 AA, PWA и GitHub Pages</h3>
             <p class="about-timeline__body">
@@ -343,7 +365,7 @@
             </p>
           </li>
 
-          <li class="about-timeline__item spotlight-card">
+          <li class="about-timeline__item">
             <span class="about-timeline__step">Этап 4 · Сборка, CI и защита</span>
             <h3 class="about-timeline__title">Docker Compose, бэкапы pg_dump и GitHub Actions</h3>
             <p class="about-timeline__body">
@@ -362,6 +384,7 @@
       <p class="footer__text">Александр Ковалев (APELSINKos) · «Планировщик задач»</p>
       <div class="footer__links">
         <a class="footer__link" href="../">Планировщик</a>
+        <a class="footer__link" href="../api-docs/">Документация API</a>
         <a class="footer__link" href="https://github.com/APELSINKos/task-planner" target="_blank" rel="noopener noreferrer">
           Репозиторий GitHub
         </a>
@@ -469,18 +492,7 @@
         });
       }
 
-      // Subtle pointer spotlight for desktop fine pointers
       var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      var finePointer = window.matchMedia && window.matchMedia("(pointer: fine)").matches;
-      if (!reduceMotion && finePointer) {
-        document.querySelectorAll(".spotlight-card").forEach(function (card) {
-          card.addEventListener("pointermove", function (ev) {
-            var r = card.getBoundingClientRect();
-            card.style.setProperty("--mx", (ev.clientX - r.left).toFixed(1) + "px");
-            card.style.setProperty("--my", (ev.clientY - r.top).toFixed(1) + "px");
-          });
-        });
-      }
 
       // Gentle once-only scroll reveal
       var revealNodes = Array.prototype.slice.call(document.querySelectorAll(".reveal-on-scroll"));

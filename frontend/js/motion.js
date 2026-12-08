@@ -95,7 +95,7 @@ function buildInitialSandboxTasks(now = new Date()) {
   return [
     {
       id: "sb-1",
-      title: "Спроектировать реляционную схему PostgreSQL в 3НФ",
+      title: "Спроектировать структуру таблиц в PostgreSQL",
       category: "Бэкенд",
       color: "#0b6a55",
       priority: "medium",
@@ -240,13 +240,13 @@ function initScrollStory() {
   let activeStepIndex = -1;
 
   const SCATTER = [
-    { x: -16, y: 12, rot: -2.1 },
-    { x: 14, y: 76, rot: 1.9 },
-    { x: -12, y: 142, rot: -1.6 },
-    { x: 12, y: 206, rot: 1.8 },
+    { x: -14, y: 10, rot: -1.9 },
+    { x: 12, y: 68, rot: 1.7 },
+    { x: -10, y: 128, rot: -1.5 },
+    { x: 10, y: 186, rot: 1.6 },
   ];
-  const ALIGNED_Y = [8, 66, 124, 182];
-  const SORTED_Y = [66, 8, 124, 182];
+  const ALIGNED_Y = [8, 64, 120, 176];
+  const SORTED_Y = [64, 8, 120, 176];
 
   function setActiveStep(idx) {
     if (idx === activeStepIndex) return;
@@ -285,8 +285,8 @@ function initScrollStory() {
     const tExpand = easeOutCubic(range01(p, 0.43, 0.55));
     const tSub0 = easeOutCubic(range01(p, 0.50, 0.59));
     const tSub1 = easeOutCubic(range01(p, 0.57, 0.66));
-    const tSummary = easeOutCubic(range01(p, 0.74, 0.89));
-    const tRing = easeOutCubic(range01(p, 0.79, 0.96));
+    const tSummary = easeOutCubic(range01(p, 0.65, 0.84));
+    const tRing = easeOutCubic(range01(p, 0.70, 0.92));
 
     slips.forEach((slip, idx) => {
       const start = SCATTER[idx];
@@ -297,7 +297,7 @@ function initScrollStory() {
       let opacity = 1;
 
       if (idx !== 1) {
-        y += lerp(0, 22, tDismiss);
+        y += lerp(0, 20, tDismiss);
         opacity = lerp(1, 0, tDismiss);
       } else {
         y = lerp(y, 4, tExpand);
@@ -741,19 +741,326 @@ function initBentoKeycaps() {
   });
 }
 
-function initPointerSpotlight() {
-  const reduceMotion =
-    window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const finePointer = window.matchMedia && window.matchMedia("(pointer: fine)").matches;
-  if (reduceMotion || !finePointer) return;
+function initHeroConstellation() {
+  const canvas = document.getElementById("hero-constellation");
+  const hero = canvas ? canvas.closest(".hero") : null;
+  const landingView = document.getElementById("landing-view");
+  if (!canvas || !hero) return { refresh: () => {} };
 
-  document.querySelectorAll(".spotlight-card").forEach((card) => {
-    card.addEventListener("pointermove", (ev) => {
-      const r = card.getBoundingClientRect();
-      card.style.setProperty("--mx", `${(ev.clientX - r.left).toFixed(1)}px`);
-      card.style.setProperty("--my", `${(ev.clientY - r.top).toFixed(1)}px`);
-    });
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return { refresh: () => {} };
+
+  const reduceMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const finePointerQuery = window.matchMedia("(pointer: fine)");
+  let reduceMotion = reduceMotionQuery.matches;
+
+  let width = 0;
+  let height = 0;
+  let dpr = 1;
+  let particles = [];
+  let rafId = null;
+  let lastTime = 0;
+  let isInViewport = true;
+  const pointer = { x: 0, y: 0, active: false };
+
+  function checkHeroInViewport() {
+    if (landingView && landingView.hidden) return false;
+    const rect = hero.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return false;
+    const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+    return rect.bottom > 0 && rect.top < vh;
+  }
+
+  function getPalette() {
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    return isDark
+      ? {
+          accentRgb: "63, 212, 170",
+          neutralRgb: "168, 183, 176",
+          lineAlpha: 0.22,
+          cursorAlpha: 0.36,
+          dotMinAlpha: 0.34,
+          dotMaxAlpha: 0.72,
+        }
+      : {
+          accentRgb: "11, 106, 85",
+          neutralRgb: "17, 26, 23",
+          lineAlpha: 0.2,
+          cursorAlpha: 0.32,
+          dotMinAlpha: 0.28,
+          dotMaxAlpha: 0.62,
+        };
+  }
+
+  function createParticles(targetCount) {
+    const list = [];
+    for (let i = 0; i < targetCount; i += 1) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 11 + Math.random() * 14;
+      list.push({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        r: 1.35 + Math.random() * 1.25,
+        accent: i % 5 !== 0,
+        alpha: 0.35 + Math.random() * 0.4,
+      });
+    }
+    return list;
+  }
+
+  function resizeCanvas() {
+    if (landingView && landingView.hidden) return false;
+    const rect = hero.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return false;
+
+    const prevW = width;
+    const prevH = height;
+    width = rect.width;
+    height = rect.height;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = Math.max(1, Math.round(width * dpr));
+    canvas.height = Math.max(1, Math.round(height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const targetCount = Math.round(Math.max(38, Math.min(68, (width * height) / 14500)));
+    if (particles.length === 0) {
+      particles = createParticles(targetCount);
+    } else if (prevW > 0 && prevH > 0) {
+      const sx = width / prevW;
+      const sy = height / prevH;
+      particles.forEach((p) => {
+        p.x = Math.max(0, Math.min(width, p.x * sx));
+        p.y = Math.max(0, Math.min(height, p.y * sy));
+      });
+      if (particles.length < targetCount) {
+        particles = particles.concat(createParticles(targetCount - particles.length));
+      } else if (particles.length > targetCount) {
+        particles.length = targetCount;
+      }
+    }
+    return true;
+  }
+
+  function drawFrame(dtSeconds) {
+    if (width <= 0 || height <= 0) return;
+    const palette = getPalette();
+    const linkDist = Math.min(148, Math.max(106, width * 0.12));
+    const cursorDist = Math.min(182, Math.max(134, width * 0.15));
+    const linkDistSq = linkDist * linkDist;
+    const cursorDistSq = cursorDist * cursorDist;
+
+    if (dtSeconds > 0) {
+      for (let i = 0; i < particles.length; i += 1) {
+        const p = particles[i];
+        p.x += p.vx * dtSeconds;
+        p.y += p.vy * dtSeconds;
+
+        if (p.x < 0) {
+          p.x = 0;
+          p.vx = Math.abs(p.vx);
+        } else if (p.x > width) {
+          p.x = width;
+          p.vx = -Math.abs(p.vx);
+        }
+        if (p.y < 0) {
+          p.y = 0;
+          p.vy = Math.abs(p.vy);
+        } else if (p.y > height) {
+          p.y = height;
+          p.vy = -Math.abs(p.vy);
+        }
+      }
+    }
+
+    ctx.clearRect(0, 0, width, height);
+    ctx.lineWidth = 1;
+
+    for (let i = 0; i < particles.length; i += 1) {
+      const a = particles[i];
+      for (let j = i + 1; j < particles.length; j += 1) {
+        const b = particles[j];
+        const dx = a.x - b.x;
+        const dy = a.y - b.y;
+        const dSq = dx * dx + dy * dy;
+        if (dSq < linkDistSq) {
+          const dist = Math.sqrt(dSq);
+          const alpha = (1 - dist / linkDist) * palette.lineAlpha;
+          ctx.strokeStyle = `rgba(${palette.accentRgb}, ${alpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+      }
+
+      if (pointer.active && !reduceMotion) {
+        const dx = a.x - pointer.x;
+        const dy = a.y - pointer.y;
+        const dSq = dx * dx + dy * dy;
+        if (dSq < cursorDistSq) {
+          const dist = Math.sqrt(dSq);
+          const alpha = (1 - dist / cursorDist) * palette.cursorAlpha;
+          ctx.strokeStyle = `rgba(${palette.accentRgb}, ${alpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(pointer.x, pointer.y);
+          ctx.stroke();
+        }
+      }
+    }
+
+    for (let i = 0; i < particles.length; i += 1) {
+      const p = particles[i];
+      const dotAlpha = Math.max(
+        palette.dotMinAlpha,
+        Math.min(palette.dotMaxAlpha, p.alpha)
+      );
+      const rgb = p.accent ? palette.accentRgb : palette.neutralRgb;
+      ctx.fillStyle = `rgba(${rgb}, ${dotAlpha.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function stopLoop() {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    lastTime = 0;
+  }
+
+  function isVisible() {
+    return !document.hidden && !(landingView && landingView.hidden) && isInViewport;
+  }
+
+  function step(now) {
+    if (!isVisible() || reduceMotion) {
+      stopLoop();
+      return;
+    }
+    if (lastTime === 0) lastTime = now;
+    const dt = Math.min(0.05, Math.max(0, (now - lastTime) / 1000));
+    lastTime = now;
+    drawFrame(dt);
+    rafId = requestAnimationFrame(step);
+  }
+
+  function syncLoop() {
+    if (!isVisible()) {
+      stopLoop();
+      return;
+    }
+    if (!resizeCanvas()) {
+      stopLoop();
+      return;
+    }
+    if (reduceMotion) {
+      stopLoop();
+      drawFrame(0);
+      return;
+    }
+    if (rafId === null) {
+      lastTime = 0;
+      rafId = requestAnimationFrame(step);
+    }
+  }
+
+  window.addEventListener(
+    "pointermove",
+    (ev) => {
+      if (reduceMotion || ev.pointerType === "touch" || !finePointerQuery.matches) {
+        pointer.active = false;
+        return;
+      }
+      if (!isVisible()) {
+        pointer.active = false;
+        return;
+      }
+      const rect = hero.getBoundingClientRect();
+      if (
+        ev.clientX >= rect.left &&
+        ev.clientX <= rect.right &&
+        ev.clientY >= rect.top &&
+        ev.clientY <= rect.bottom
+      ) {
+        pointer.x = ev.clientX - rect.left;
+        pointer.y = ev.clientY - rect.top;
+        pointer.active = true;
+      } else {
+        pointer.active = false;
+      }
+    },
+    { passive: true }
+  );
+
+  document.addEventListener("pointerleave", () => {
+    pointer.active = false;
   });
+
+  window.addEventListener("blur", () => {
+    pointer.active = false;
+  });
+
+  document.addEventListener("visibilitychange", syncLoop);
+
+  if ("ResizeObserver" in window) {
+    const ro = new ResizeObserver(() => {
+      syncLoop();
+    });
+    ro.observe(hero);
+  } else {
+    window.addEventListener("resize", syncLoop, { passive: true });
+  }
+
+  if ("MutationObserver" in window) {
+    const themeObs = new MutationObserver(() => {
+      if (isVisible()) {
+        drawFrame(0);
+      }
+    });
+    themeObs.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["data-theme"],
+    });
+  }
+
+  if (reduceMotionQuery.addEventListener) {
+    reduceMotionQuery.addEventListener("change", (ev) => {
+      reduceMotion = ev.matches;
+      if (reduceMotion) pointer.active = false;
+      syncLoop();
+    });
+  }
+
+  if ("IntersectionObserver" in window) {
+    const vpObs = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.target === hero) {
+            isInViewport = entry.isIntersecting;
+            syncLoop();
+          }
+        });
+      },
+      { threshold: 0.01 }
+    );
+    vpObs.observe(hero);
+  }
+
+  isInViewport = checkHeroInViewport();
+  syncLoop();
+
+  return {
+    refresh: () => {
+      isInViewport = checkHeroInViewport();
+      syncLoop();
+    },
+  };
 }
 
 function initScrollReveals() {
@@ -784,6 +1091,7 @@ window.plannerMotion = {
   getLocalIsoDate,
   getTimeSlot,
   storyController: null,
+  constellationController: null,
   sandboxController: null,
   syncLiveDates(now = new Date()) {
     syncStaticDateLabels(now);
@@ -794,9 +1102,9 @@ window.plannerMotion = {
   init() {
     initThemeToggle();
     this.storyController = initScrollStory();
+    this.constellationController = initHeroConstellation();
     this.sandboxController = initSandboxDemo();
     initBentoKeycaps();
-    initPointerSpotlight();
     initScrollReveals();
     this.syncLiveDates();
   },
