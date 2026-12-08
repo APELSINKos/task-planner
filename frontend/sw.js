@@ -1,6 +1,6 @@
 /* Lightweight PWA service worker: caches static shell and fonts, passes API traffic directly to network. */
 const CACHE_PREFIX = "task-planner-shell-";
-const CACHE_NAME = `${CACHE_PREFIX}v16`;
+const CACHE_NAME = `${CACHE_PREFIX}v17`;
 const SHELL_ASSETS = [
   "./",
   "./index.html",

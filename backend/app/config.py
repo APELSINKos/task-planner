@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "Планировщик задач API"
-    app_version: str = "1.1.0"
+    app_version: str = "1.1.1"
     database_url: str = "sqlite:///./taskplanner.db"
     jwt_secret: str = Field(default="dev-secret-change-in-production-32bytes", min_length=32)
     jwt_algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"

@@ -36,7 +36,7 @@
 
   <header class="topbar" id="topbar">
     <div class="container topbar__inner">
-      <a class="topbar__brand" href="../" id="brand-link">
+      <a class="topbar__brand" href="../?view=landing" id="brand-link">
         <img
           class="topbar__logo"
           src="../icons/favicon.svg"
@@ -48,8 +48,8 @@
       </a>
 
       <nav class="topbar__anchors" aria-label="Навигация по документации">
+        <a class="topbar__link" href="../?view=landing">На главную</a>
         <a class="topbar__link" href="./">Список маршрутов</a>
-        <a class="topbar__link" href="openapi.json">Схема JSON</a>
         <a class="topbar__link" href="../about/">О разработчике</a>
       </nav>
 
@@ -71,7 +71,7 @@
         </button>
 
         <nav class="topbar__guest" aria-label="Быстрый переход">
-          <a class="btn btn--primary btn--compact" href="../">На главную</a>
+          <a class="btn btn--primary btn--compact" href="../?view=planner">К планировщику</a>
         </nav>
       </div>
     </div>
@@ -84,7 +84,7 @@
           <div class="swagger-bar__links">
             <a class="about-spec__link" href="./">← К списку маршрутов</a>
             <a class="about-spec__link" href="./openapi.json">Схема API (JSON)</a>
-            <a class="about-spec__link" href="../">На главную</a>
+            <a class="about-spec__link" href="../?view=landing">На главную</a>
             <a
               class="about-spec__link"
               href="/docs"
@@ -121,7 +121,7 @@
       <div class="footer__links">
         <a class="footer__link" href="./">Обзор API</a>
         <a class="footer__link" href="../about/">О разработчике</a>
-        <a class="footer__link" href="../">Планировщик</a>
+        <a class="footer__link" href="../?view=planner">Планировщик</a>
       </div>
     </div>
   </footer>

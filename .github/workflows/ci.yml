@@ -91,7 +91,7 @@ jobs:
           curl -sf http://127.0.0.1:8080/api-docs/ | grep -q 'Документация REST API'
           curl -sI http://127.0.0.1:8080/api-docs | grep -iq '^location: /api-docs/'
           curl -sf http://127.0.0.1:8080/api-docs/swagger.html | grep -q 'SwaggerUIBundle'
-          python3 -c 'import json, urllib.request; live = json.loads(urllib.request.urlopen("http://127.0.0.1:8080/openapi.json").read()); served = json.loads(urllib.request.urlopen("http://127.0.0.1:8080/api-docs/openapi.json").read()); assert live == served, "OpenAPI mismatch between /openapi.json and /api-docs/openapi.json"; assert live["info"]["version"] == "1.1.0", live["info"]["version"]'
+          python3 -c 'import json, urllib.request; live = json.loads(urllib.request.urlopen("http://127.0.0.1:8080/openapi.json").read()); served = json.loads(urllib.request.urlopen("http://127.0.0.1:8080/api-docs/openapi.json").read()); assert live == served, "OpenAPI mismatch between /openapi.json and /api-docs/openapi.json"; assert live["info"]["version"] == "1.1.1", live["info"]["version"]'
           curl -sf http://127.0.0.1:8080/docs | grep -q 'SwaggerUIBundle'
           ./scripts/backup_db.sh
           docker compose down -v

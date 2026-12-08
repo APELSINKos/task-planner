@@ -38,7 +38,7 @@
       <div class="topbar__progress-fill" id="scroll-progress-fill"></div>
     </div>
     <div class="container topbar__inner">
-      <a class="topbar__brand" href="../" id="brand-link">
+      <a class="topbar__brand" href="../?view=landing" id="brand-link">
         <img
           class="topbar__logo"
           src="../icons/favicon.svg"
@@ -50,6 +50,7 @@
       </a>
 
       <nav class="topbar__anchors" aria-label="Разделы визитки">
+        <a class="topbar__link" href="../?view=landing">На главную</a>
         <a class="topbar__link" href="#stack">Стек</a>
         <a class="topbar__link" href="#architecture">Архитектура</a>
         <a class="topbar__link" href="#roadmap">Этапы</a>
@@ -73,7 +74,7 @@
         </button>
 
         <nav class="topbar__guest" aria-label="Навигация">
-          <a class="btn btn--primary btn--compact" href="../">К планировщику</a>
+          <a class="btn btn--primary btn--compact" href="../?view=planner">К планировщику</a>
         </nav>
       </div>
     </div>
@@ -85,11 +86,11 @@
       <div class="container">
         <div class="about-hero__grid">
           <div class="about-hero__copy">
-            <a class="about-back" href="../">
+            <a class="about-back" href="../?view=landing">
               <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12.5 5L7.5 10l5 5"/>
               </svg>
-              <span>Вернуться в планировщик</span>
+              <span>На главную</span>
             </a>
 
             <h1 class="about-hero__title" id="about-title">Александр Ковалев</h1>
@@ -102,7 +103,7 @@
             </p>
 
             <div class="about-hero__actions">
-              <a class="btn btn--primary btn--lg" href="../">Открыть приложение</a>
+              <a class="btn btn--primary btn--lg" href="../?view=planner">Открыть планировщик</a>
               <a
                 class="btn btn--secondary btn--lg"
                 href="https://github.com/APELSINKos/task-planner"
@@ -121,7 +122,7 @@
               <span class="about-spec__file">profile.spec</span>
               <span class="about-spec__status">
                 <span class="about-spec__pulse" aria-hidden="true"></span>
-                <span>v1.1.0</span>
+                <span>v1.1.1</span>
               </span>
             </div>
 
@@ -383,7 +384,7 @@
     <div class="container footer__inner">
       <p class="footer__text">Александр Ковалев (APELSINKos) · «Планировщик задач»</p>
       <div class="footer__links">
-        <a class="footer__link" href="../">Планировщик</a>
+        <a class="footer__link" href="../?view=planner">Планировщик</a>
         <a class="footer__link" href="../api-docs/">Документация API</a>
         <a class="footer__link" href="https://github.com/APELSINKos/task-planner" target="_blank" rel="noopener noreferrer">
           Репозиторий GitHub

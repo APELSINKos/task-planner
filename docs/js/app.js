@@ -37,6 +37,7 @@ const state = {
   tasksRequestSeq: 0,
   detailRequestSeq: 0,
   sessionRequestSeq: 0,
+  pendingRequestedView: null,
   taskModalSessionSeq: 0,
   categoryModalSessionSeq: 0,
   taskModalInitialDueDate: null,
@@ -486,7 +487,7 @@ function showAuthView(message = "", focusAuth = false) {
   }
 }
 
-function showAppView() {
+function showAppView({ autoLoad = true } = {}) {
   state.showingShowcase = false;
   updateTopbarMode();
   if (window.plannerMotion && typeof window.plannerMotion.syncLiveDates === "function") {
@@ -499,7 +500,9 @@ function showAppView() {
   }
   window.scrollTo({ top: 0, behavior: "auto" });
   const todayIso = getLocalTodayIso();
-  if (
+  if (state.user && autoLoad && !state.lastLoadedDate) {
+    loadWorkspace();
+  } else if (
     state.user &&
     (state.workspaceDatesStale || (state.lastLoadedDate && state.lastLoadedDate !== todayIso))
   ) {
@@ -1679,11 +1682,12 @@ async function enterDemoWorkspace() {
   try {
     const result = await api.login({ login: "demo_user", password: "demo" });
     state.sessionRequestSeq += 1;
+    state.pendingRequestedView = null;
     api.setToken(result.access_token);
     state.user = result.user;
     if (el.loginForm) el.loginForm.reset();
     if (el.registerForm) el.registerForm.reset();
-    showAppView();
+    showAppView({ autoLoad: false });
     showToast("Открыт интерактивный демо-режим");
     await loadWorkspace();
   } catch (err) {
@@ -1712,7 +1716,7 @@ function bindEvents() {
     if (state.user) {
       event.preventDefault();
       if (state.showingShowcase) {
-        showAppView();
+        showAppView({ autoLoad: true });
       } else {
         window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
       }
@@ -1726,7 +1730,7 @@ function bindEvents() {
 
   el.btnHeroStart.addEventListener("click", () => {
     if (state.user) {
-      showAppView();
+      showAppView({ autoLoad: true });
     } else if (api.isDemoMode) {
       enterDemoWorkspace();
     } else {
@@ -1737,7 +1741,7 @@ function bindEvents() {
   if (el.btnSandboxOpen) {
     el.btnSandboxOpen.addEventListener("click", () => {
       if (state.user) {
-        showAppView();
+        showAppView({ autoLoad: true });
       } else if (api.isDemoMode) {
         enterDemoWorkspace();
       } else {
@@ -1765,7 +1769,7 @@ function bindEvents() {
       updateTopbarMode();
       window.scrollTo({ top: 0, behavior: "auto" });
     } else {
-      showAppView();
+      showAppView({ autoLoad: true });
     }
   });
 
@@ -1783,11 +1787,12 @@ function bindEvents() {
     try {
       const result = await api.login({ login, password });
       state.sessionRequestSeq += 1;
+      state.pendingRequestedView = null;
       api.setToken(result.access_token);
       state.user = result.user;
       el.loginForm.reset();
       el.registerForm.reset();
-      showAppView();
+      showAppView({ autoLoad: false });
       await loadWorkspace();
     } catch (err) {
       showAuthError(err.message || "Ошибка авторизации");
@@ -1820,11 +1825,12 @@ function bindEvents() {
     try {
       const result = await api.register({ username, email, password });
       state.sessionRequestSeq += 1;
+      state.pendingRequestedView = null;
       api.setToken(result.access_token);
       state.user = result.user;
       el.loginForm.reset();
       el.registerForm.reset();
-      showAppView();
+      showAppView({ autoLoad: false });
       showToast("Учётная запись создана");
       await loadWorkspace();
     } catch (err) {
@@ -1835,6 +1841,7 @@ function bindEvents() {
   });
 
   el.btnLogout.addEventListener("click", () => {
+    state.pendingRequestedView = null;
     api.setToken(null);
     resetFilters();
     closeAllModals();
@@ -2082,7 +2089,32 @@ function bindEvents() {
   });
 }
 
+function consumeRequestedView() {
+  let view = null;
+  let cleanUrl = null;
+  try {
+    const url = new URL(window.location.href);
+    const parsed = url.searchParams.get("view");
+    if (parsed !== "landing" && parsed !== "planner") {
+      return null;
+    }
+    view = parsed;
+    url.searchParams.delete("view");
+    const query = url.searchParams.toString();
+    cleanUrl = url.pathname + (query ? `?${query}` : "") + url.hash;
+  } catch (_e) {
+    return null;
+  }
+  try {
+    window.history.replaceState(null, "", cleanUrl);
+  } catch (_e) {}
+  return view;
+}
+
 async function initSession() {
+  const requestedView = consumeRequestedView() || state.pendingRequestedView;
+  state.pendingRequestedView = requestedView;
+
   if (api.isDemoMode) {
     el.btnTopbarDemo.hidden = false;
     el.authDemoWrap.hidden = false;
@@ -2099,6 +2131,15 @@ async function initSession() {
 
   const token = api.getToken();
   if (!token) {
+    state.pendingRequestedView = null;
+    if (requestedView === "planner") {
+      if (api.isDemoMode) {
+        await enterDemoWorkspace();
+        return;
+      }
+      showAuthView("", true);
+      return;
+    }
     showAuthView();
     return;
   }
@@ -2110,15 +2151,31 @@ async function initSession() {
     if (sessionSeq !== state.sessionRequestSeq || api.getToken() !== token) {
       return;
     }
+    state.pendingRequestedView = null;
     state.user = me;
-    showAppView();
+    if (requestedView === "landing") {
+      state.showingShowcase = true;
+      updateTopbarMode();
+      window.scrollTo({ top: 0, behavior: "auto" });
+      return;
+    }
+    showAppView({ autoLoad: false });
     await loadWorkspace();
   } catch (err) {
     if (sessionSeq !== state.sessionRequestSeq || api.getToken() !== token) {
       return;
     }
     if (err && err.status === 401) {
+      state.pendingRequestedView = null;
       api.setToken(null);
+      if (requestedView === "landing") {
+        showAuthView();
+        return;
+      }
+      if (requestedView === "planner" && api.isDemoMode) {
+        await enterDemoWorkspace();
+        return;
+      }
       showAuthView("Сессия истекла. Пожалуйста, войдите снова.", true);
       return;
     }

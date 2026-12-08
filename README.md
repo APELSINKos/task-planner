@@ -251,7 +251,7 @@ task-planner/
 │   ├── api-docs/               # Статическая документация REST API (/api-docs/)
 │   │   ├── index.html          # Обзор 20 операций в 5 тегах и ссылки на Swagger UI
 │   │   ├── swagger.html        # Интерактивный Swagger UI на базе ./openapi.json
-│   │   └── openapi.json        # Актуальная схема OpenAPI 3.1.0 (версия 1.1.0)
+│   │   └── openapi.json        # Актуальная схема OpenAPI 3.1.0 (версия 1.1.1)
 │   ├── css/styles.css          # Дизайн-система Alpine Clarity, светлая/тёмная темы, mobile-first
 │   ├── js/api.js               # HTTP-клиент REST API (Fetch API + Bearer JWT)
 │   ├── js/motion.js            # Созвездие частиц (Canvas), скролл-сценарий (rAF), песочница, bento-клавиши и темы
@@ -260,7 +260,7 @@ task-planner/
 │   ├── images/                 # Студийные растровые фоны WebP (светлая/тёмная hero-сцена и блок входа)
 │   ├── index.html
 │   ├── manifest.webmanifest
-│   ├── sw.js                   # Service Worker (кэш v16 и офлайн-fallback для /, /about/ и /api-docs/)
+│   ├── sw.js                   # Service Worker (кэш v17 и офлайн-fallback для /, /about/ и /api-docs/)
 │   ├── nginx.conf              # Gzip, security headers, динамический DNS-прокси на backend:8000
 │   └── Dockerfile              # nginx:1.27-alpine
 ├── docs/                       # Автономная сборка для GitHub Pages (/about/, /api-docs/ и localStorage-адаптер)
@@ -445,5 +445,6 @@ docker compose exec -T db psql -v ON_ERROR_STOP=1 --single-transaction -U taskus
 | [`v0.3.0`](../../tree/v0.3.0) | 21 ноября – 23 ноября | Финальная сборка Docker Compose, скрипты `pg_dump`, QA-усиление Nginx/API/фронтенда и базовый CI (PR #3, #4) |
 | [`v1.0.0`](../../tree/v1.0.0) | 24 ноября – 26 ноября | Дизайн-система Alpine Clarity, студийная графика WebP, 3-этапный скролл-сценарий, песочница задач, тёмная тема, аудит WCAG 2.0/PWA и расширенный CI (PR #5, #6) |
 | [`v1.1.0`](../../tree/v1.1.0) | 27 ноября – 8 декабря | Страница «О разработчике», статическая документация API на GitHub Pages (`api-docs/` и Swagger UI), созвездие частиц, обновление UI и расширенный CI |
+| [`v1.1.1`](../../tree/v1.1.1) | 8 декабря | Багфикс UI/навигации: центрированный длинный скролл-сценарий, ховеры bento-карточек, перенос URL в Swagger UI и раздельные переходы «На главную» / «К планировщику» |
 
 Полная история изменений ведётся в [`CHANGELOG.md`](CHANGELOG.md). Проект распространяется под лицензией [MIT](LICENSE).

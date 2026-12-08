@@ -35,7 +35,7 @@
 
   <header class="topbar" id="topbar">
     <div class="container topbar__inner">
-      <a class="topbar__brand" href="../" id="brand-link">
+      <a class="topbar__brand" href="../?view=landing" id="brand-link">
         <img
           class="topbar__logo"
           src="../icons/favicon.svg"
@@ -47,7 +47,7 @@
       </a>
 
       <nav class="topbar__anchors" aria-label="Навигация по разделам">
-        <a class="topbar__link" href="../">На главную</a>
+        <a class="topbar__link" href="../?view=landing">На главную</a>
         <a class="topbar__link" href="../about/">О разработчике</a>
         <a class="topbar__link" href="swagger.html">Swagger UI</a>
       </nav>
@@ -70,7 +70,7 @@
         </button>
 
         <nav class="topbar__guest" aria-label="Быстрый переход">
-          <a class="btn btn--primary btn--compact" href="../">К планировщику</a>
+          <a class="btn btn--primary btn--compact" href="../?view=planner">К планировщику</a>
         </nav>
       </div>
     </div>
@@ -79,7 +79,7 @@
   <main class="main" id="main-content">
     <section class="api-hero" aria-labelledby="api-docs-title">
       <div class="container">
-        <a class="about-back" href="../">
+        <a class="about-back" href="../?view=landing">
           <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12.5 5L7.5 10l5 5"/>
           </svg>
@@ -88,7 +88,7 @@
 
         <h1 class="api-hero__title" id="api-docs-title">Документация REST API</h1>
         <p class="api-hero__lead">
-          Полный справочник маршрутов FastAPI для веб-приложения «Планировщик задач» (версия <code>v1.1.0</code>,
+          Полный справочник маршрутов FastAPI для веб-приложения «Планировщик задач» (версия <code>v1.1.1</code>,
           спецификация OpenAPI 3.1). Защищённые запросы используют заголовок <code>Authorization: Bearer &lt;JWT&gt;</code>.
         </p>
 
@@ -97,7 +97,7 @@
           <span class="api-pill"><strong>13</strong> маршрутов</span>
           <span class="api-pill"><strong>5</strong> групп (тегов)</span>
           <span class="api-pill">OpenAPI <strong>3.1.0</strong></span>
-          <span class="api-pill">Версия <strong>v1.1.0</strong></span>
+          <span class="api-pill">Версия <strong>v1.1.1</strong></span>
         </div>
 
         <div class="api-notice" role="region" aria-label="Режимы работы документации и сервера">
@@ -509,7 +509,7 @@
     <div class="container footer__inner">
       <p class="footer__text">Планировщик задач — FastAPI, PostgreSQL и Docker Compose</p>
       <div class="footer__links">
-        <a class="footer__link" href="../">Планировщик</a>
+        <a class="footer__link" href="../?view=planner">Планировщик</a>
         <a class="footer__link" href="../about/">О разработчике</a>
         <a class="footer__link" href="swagger.html">Swagger UI</a>
         <a class="footer__link" href="https://github.com/APELSINKos/task-planner" target="_blank" rel="noopener noreferrer">

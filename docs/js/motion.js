@@ -362,6 +362,14 @@ function initScrollStory() {
     progressBar.style.transform = `scaleX(${ratio.toFixed(4)})`;
   }
 
+  function getReelScrollMetrics() {
+    const stickyEl = track.querySelector(".reel__sticky");
+    const stickyTop = stickyEl ? parseFloat(getComputedStyle(stickyEl).top) || 60 : 60;
+    const stickyHeight = stickyEl ? stickyEl.offsetHeight : Math.max(1, window.innerHeight - stickyTop);
+    const scrollable = Math.max(1, track.offsetHeight - stickyHeight);
+    return { stickyTop, scrollable };
+  }
+
   function computeTarget() {
     updateReadingProgress();
     updateHeroDepth();
@@ -371,8 +379,7 @@ function initScrollStory() {
       return;
     }
     const rect = track.getBoundingClientRect();
-    const stickyTop = 72;
-    const scrollable = Math.max(1, track.offsetHeight - (window.innerHeight - stickyTop));
+    const { stickyTop, scrollable } = getReelScrollMetrics();
     targetProgress = clamp01((stickyTop - rect.top) / scrollable);
 
     if (rafId === null) {
@@ -404,9 +411,8 @@ function initScrollStory() {
         renderStory(target);
         return;
       }
-      const stickyTop = 72;
+      const { stickyTop, scrollable } = getReelScrollMetrics();
       const trackTop = track.getBoundingClientRect().top + window.scrollY;
-      const scrollable = Math.max(1, track.offsetHeight - (window.innerHeight - stickyTop));
       const destY = trackTop - stickyTop + target * scrollable;
       window.scrollTo({ top: destY, behavior: "smooth" });
     });
