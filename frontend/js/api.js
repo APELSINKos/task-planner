@@ -73,14 +73,36 @@ const api = {
     }
 
     let response;
+    let timeoutTimer = null;
+    const controller =
+      typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+        ? null
+        : typeof AbortController === "function"
+          ? new AbortController()
+          : null;
+    const signal =
+      typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+        ? AbortSignal.timeout(15000)
+        : controller
+          ? controller.signal
+          : undefined;
+    if (controller) {
+      timeoutTimer = setTimeout(() => controller.abort(), 15000);
+    }
     try {
       response = await fetch(`/api${path}`, {
         method: options.method || "GET",
         headers,
         body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+        cache: "no-store",
+        signal,
       });
     } catch (_networkErr) {
       throw new ApiError("Не удалось подключиться к серверу. Проверьте соединение.", 0);
+    } finally {
+      if (timeoutTimer) {
+        clearTimeout(timeoutTimer);
+      }
     }
 
     if (response.status === 204) {

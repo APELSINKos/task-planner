@@ -16,18 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap">
-  <script>
-    (function () {
-      try {
-        var saved = localStorage.getItem("task_planner_theme");
-        var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-        var theme = saved === "dark" || saved === "light" ? saved : (prefersDark ? "dark" : "light");
-        if (theme === "dark") {
-          document.documentElement.setAttribute("data-theme", "dark");
-        }
-      } catch (_e) {}
-    })();
-  </script>
+  <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="../css/styles.css">
 </head>
 <body class="page">
@@ -122,7 +111,7 @@
               <span class="about-spec__file">profile.spec</span>
               <span class="about-spec__status">
                 <span class="about-spec__pulse" aria-hidden="true"></span>
-                <span>v1.1.1</span>
+                <span>v1.2.0</span>
               </span>
             </div>
 
@@ -191,7 +180,7 @@
           </div>
           <div class="about-metric">
             <strong class="about-metric__num">0</strong>
-            <span class="about-metric__label">сторонних JS-библиотек на клиенте</span>
+            <span class="about-metric__label">сторонних JS-библиотек в планировщике</span>
           </div>
         </div>
       </div>
@@ -361,8 +350,8 @@
             <span class="about-timeline__step">Этап 3 · Интерфейс и мобильная версия</span>
             <h3 class="about-timeline__title">Адаптивная вёрстка, WCAG 2.0 AA, PWA и GitHub Pages</h3>
             <p class="about-timeline__body">
-              Разработка дизайн-системы Alpine Clarity со светлой и тёмной темой, скролл-сценарием,
-              мобильной лентой категорий со шторкой, доступностью по WCAG 2.0 и офлайн-режимом PWA.
+              Разработка единого светлого и тёмного интерфейса со скролл-сценарием,
+              мобильной лентой категорий со шторкой, доступностью по WCAG и офлайн-режимом PWA.
             </p>
           </li>
 
@@ -395,42 +384,8 @@
 
   <script>
     (function () {
-      var THEME_KEY = "task_planner_theme";
-      var btn = document.getElementById("btn-theme-toggle");
       var progressFill = document.getElementById("scroll-progress-fill");
       var copyBtn = document.getElementById("btn-copy-compose");
-
-      function applyTheme(theme) {
-        if (theme === "dark") {
-          document.documentElement.setAttribute("data-theme", "dark");
-          if (btn) {
-            btn.setAttribute("aria-label", "Включить светлую тему");
-            btn.setAttribute("title", "Светлая тема");
-          }
-        } else {
-          document.documentElement.removeAttribute("data-theme");
-          if (btn) {
-            btn.setAttribute("aria-label", "Включить тёмную тему");
-            btn.setAttribute("title", "Тёмная тема");
-          }
-        }
-        var metaTheme = document.querySelector('meta[name="theme-color"]');
-        if (metaTheme) {
-          metaTheme.setAttribute("content", theme === "dark" ? "#0c100f" : "#0b6a55");
-        }
-      }
-
-      applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
-
-      if (btn) {
-        btn.addEventListener("click", function () {
-          var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-          try {
-            localStorage.setItem(THEME_KEY, next);
-          } catch (_e) {}
-          applyTheme(next);
-        });
-      }
 
       function updateProgress() {
         if (!progressFill) return;

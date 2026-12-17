@@ -99,7 +99,7 @@ function buildInitialSandboxTasks(now = new Date()) {
       category: "Бэкенд",
       color: "#0b6a55",
       priority: "medium",
-      due: "Выполнено",
+      due: getUrgentDueLabel(now),
       done: true,
       subtasks: [],
     },
@@ -177,8 +177,13 @@ function formatRussianToday(baseDate = new Date()) {
    THEME CONTROLLER
    ============================================================================ */
 function initThemeToggle() {
+  if (window.plannerTheme) {
+    window.plannerTheme.sync();
+    return;
+  }
   const btn = document.getElementById("btn-theme-toggle");
-  if (!btn) return;
+  if (!btn || btn.dataset.themeBound) return;
+  btn.dataset.themeBound = "1";
 
   function applyTheme(theme) {
     if (theme === "dark") {
@@ -467,6 +472,7 @@ function initSandboxDemo() {
   const fillEl = document.getElementById("sandbox-fill");
   const summaryEl = document.getElementById("sandbox-summary");
   const statusEl = document.getElementById("sandbox-status");
+  const guideEl = document.getElementById("sandbox-guide");
   const resetBtn = document.getElementById("btn-sandbox-reset");
 
   if (!listEl) return { refreshDates: () => {} };
@@ -504,8 +510,26 @@ function initSandboxDemo() {
     if (summaryEl) {
       summaryEl.textContent =
         doneCount === total
-          ? "Все задачи примера выполнены — отличный ритм!"
+          ? `Все ${total} задачи примера выполнены.`
           : `Выполнено ${doneCount} из ${total} задач`;
+    }
+    if (guideEl) {
+      const guidedTask = items.find((t) => t.id === "sb-2");
+      const allSubtasksDone = Boolean(
+        guidedTask && guidedTask.subtasks.length > 0 && guidedTask.subtasks.every((s) => s.done)
+      );
+      if (guidedTask && !guidedTask.done && !allSubtasksDone) {
+        guideEl.dataset.step = "1";
+        guideEl.textContent =
+          "Шаг 1 из 2: отметьте оставшуюся подзадачу в карточке «Подготовить защиту практики и живое демо».";
+      } else if (guidedTask && !guidedTask.done && allSubtasksDone) {
+        guideEl.dataset.step = "2";
+        guideEl.textContent = "Шаг 2 из 2: теперь отметьте саму задачу выполненной.";
+      } else {
+        guideEl.dataset.step = "done";
+        guideEl.textContent =
+          "Готово — так работает декомпозиция задач и автоматический пересчёт прогресса.";
+      }
     }
     if (statusEl && announcement) {
       statusEl.textContent = announcement;
@@ -831,7 +855,14 @@ function initHeroConstellation() {
     canvas.height = Math.max(1, Math.round(height * dpr));
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const targetCount = Math.round(Math.max(38, Math.min(68, (width * height) / 14500)));
+    const isEconomyDevice =
+      (typeof navigator.hardwareConcurrency === "number" && navigator.hardwareConcurrency <= 4) ||
+      (typeof navigator.deviceMemory === "number" && navigator.deviceMemory <= 2) ||
+      Boolean(navigator.connection && navigator.connection.saveData);
+    const densityScale = isEconomyDevice ? 0.7 : 1;
+    const targetCount = Math.round(
+      Math.max(26, Math.min(68, ((width * height) / 14500) * densityScale))
+    );
     if (particles.length === 0) {
       particles = createParticles(targetCount);
     } else if (prevW > 0 && prevH > 0) {

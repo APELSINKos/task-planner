@@ -22,7 +22,14 @@ HEX_COLOR_RE = re.compile(HEX_COLOR_PATTERN)
 MAX_INT32_ID = 2_147_483_647
 
 
+def _reject_nul(value: str, field_label: str) -> str:
+    if "\x00" in value:
+        raise ValueError(f"Поле «{field_label}» содержит недопустимый нулевой символ")
+    return value
+
+
 def _strip_non_empty(value: str, field_label: str) -> str:
+    _reject_nul(value, field_label)
     cleaned = value.strip()
     if not cleaned:
         raise ValueError(f"Поле «{field_label}» не может быть пустым")
@@ -42,7 +49,7 @@ class HealthOut(BaseModel):
         description="Состояние подключения к PostgreSQL",
         examples=["connected"],
     )
-    version: str = Field(description="Версия API", examples=["1.1.1"])
+    version: str = Field(description="Версия API", examples=["1.2.0"])
     timestamp: datetime = Field(description="Текущее серверное время (UTC)")
 
 
@@ -89,6 +96,7 @@ class UserRegister(BaseModel):
     @field_validator("password")
     @classmethod
     def validate_password_bytes(cls, v: str) -> str:
+        _reject_nul(v, "Пароль")
         if len(v.encode("utf-8")) > 72:
             raise ValueError("Пароль превышает допустимую длину (72 байта в UTF-8)")
         return v
@@ -112,6 +120,11 @@ class UserLogin(BaseModel):
     @classmethod
     def normalize_login(cls, v: str) -> str:
         return _strip_non_empty(v, "Логин или email").lower()
+
+    @field_validator("password")
+    @classmethod
+    def validate_login_password(cls, v: str) -> str:
+        return _reject_nul(v, "Пароль")
 
 
 class UserOut(BaseModel):
@@ -311,6 +324,7 @@ class TaskCreate(BaseModel):
     def clean_description(cls, v: str | None) -> str | None:
         if v is None:
             return None
+        _reject_nul(v, "Описание")
         cleaned = v.strip()
         return cleaned if cleaned else None
 
@@ -367,6 +381,7 @@ class TaskUpdate(BaseModel):
     def clean_description(cls, v: str | None) -> str | None:
         if v is None:
             return None
+        _reject_nul(v, "Описание")
         cleaned = v.strip()
         return cleaned if cleaned else None
 

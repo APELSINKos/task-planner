@@ -14,7 +14,7 @@ const STATUS_LABELS = {
 
 const VIEW_LABELS = {
   all: "Все задачи",
-  active: "Задачи в работе",
+  active: "Активные задачи",
   completed: "Выполненные задачи",
   overdue: "Просроченные задачи",
 };
@@ -90,6 +90,7 @@ const el = {
   wsGreeting: document.getElementById("ws-greeting"),
   wsProgressLabel: document.getElementById("ws-progress-label"),
   wsProgressFill: document.getElementById("ws-progress-fill"),
+  demoModeBanner: document.getElementById("demo-mode-banner"),
 
   statTotal: document.getElementById("stat-total"),
   statActive: document.getElementById("stat-active"),
@@ -116,10 +117,13 @@ const el = {
   mobileCategoryManageList: document.getElementById("mobile-category-manage-list"),
 
   filterSearch: document.getElementById("filter-search"),
+  btnClearSearch: document.getElementById("btn-clear-search"),
+  searchKbdHint: document.getElementById("search-kbd-hint"),
   filterStatus: document.getElementById("filter-status"),
   filterPriority: document.getElementById("filter-priority"),
   filterSort: document.getElementById("filter-sort"),
   tasksHeading: document.getElementById("tasks-heading"),
+  tasksCount: document.getElementById("tasks-count"),
   btnResetFilters: document.getElementById("btn-reset-filters"),
 
   tasksLoading: document.getElementById("tasks-loading"),
@@ -186,13 +190,94 @@ function hideGlobalError() {
   el.globalError.hidden = true;
 }
 
-function showToast(message) {
+function showToast(message, type = "success") {
   el.globalToastText.textContent = message;
+  el.globalToast.classList.toggle("toast--error", type === "error");
   el.globalToast.hidden = false;
   clearTimeout(state.toastTimer);
   state.toastTimer = setTimeout(() => {
     el.globalToast.hidden = true;
-  }, 3000);
+    el.globalToast.classList.remove("toast--error");
+  }, type === "error" ? 4200 : 3000);
+}
+
+function resetPasswordVisibility() {
+  document.querySelectorAll("[data-toggle-password]").forEach((btn) => {
+    const targetId = btn.getAttribute("data-toggle-password");
+    const input = targetId ? document.getElementById(targetId) : null;
+    if (input) input.type = "password";
+    btn.setAttribute("aria-pressed", "false");
+    btn.setAttribute("aria-label", "Показать пароль");
+    btn.setAttribute("title", "Показать пароль");
+  });
+}
+
+function flushDemoRecoveryNotice() {
+  if (typeof api.consumeRecoveryNotice !== "function") return false;
+  const notice = api.consumeRecoveryNotice();
+  if (notice) {
+    showToast(notice, "error");
+    return true;
+  }
+  return false;
+}
+
+function isSameSession(sessionSeq, token) {
+  return sessionSeq === state.sessionRequestSeq && api.getToken() === token && Boolean(state.user);
+}
+
+let activeTaskRowAnimations = [];
+
+function stopTaskRowMotion() {
+  for (const anim of activeTaskRowAnimations) {
+    try {
+      anim.cancel();
+    } catch (_e) {}
+  }
+  activeTaskRowAnimations = [];
+}
+
+function captureTaskRowTops() {
+  const tops = new Map();
+  if (!el.taskList) return tops;
+  stopTaskRowMotion();
+  el.taskList.querySelectorAll(".task-row[data-task-id]").forEach((row) => {
+    tops.set(row.dataset.taskId, row.getBoundingClientRect().top);
+  });
+  return tops;
+}
+
+function animateSurvivingTaskRows(prevTops) {
+  if (!prevTops || prevTops.size === 0 || prefersReducedMotion() || !Element.prototype.animate) {
+    return;
+  }
+  const created = [];
+  el.taskList.querySelectorAll(".task-row[data-task-id]").forEach((row) => {
+    const prevTop = prevTops.get(row.dataset.taskId);
+    if (prevTop === undefined) return;
+    const dy = prevTop - row.getBoundingClientRect().top;
+    if (Math.abs(dy) < 2 || Math.abs(dy) > 900) return;
+    const anim = row.animate(
+      [
+        { transform: `translate3d(0, ${dy.toFixed(1)}px, 0)` },
+        { transform: "translate3d(0, 0, 0)" },
+      ],
+      { duration: 190, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+    );
+    created.push(anim);
+  });
+  activeTaskRowAnimations = created;
+}
+
+function syncSearchControls() {
+  if (!el.filterSearch) return;
+  const hasValue = Boolean(el.filterSearch.value);
+  if (el.btnClearSearch) {
+    el.btnClearSearch.hidden = !hasValue;
+  }
+  if (el.searchKbdHint) {
+    el.searchKbdHint.hidden = hasValue || document.activeElement === el.filterSearch;
+  }
 }
 
 function showAuthError(message) {
@@ -320,6 +405,7 @@ function createInkCheckbox(checked, ariaLabel, onChange) {
 }
 
 function setAuthTab(mode, focusTab = false) {
+  resetPasswordVisibility();
   const isLogin = mode === "login";
   el.authSegmented.setAttribute("data-active-index", isLogin ? "0" : "1");
   el.tabLogin.classList.toggle("segmented__btn--active", isLogin);
@@ -396,6 +482,7 @@ function updateTopbarMode() {
 
 function clearWorkspaceUi() {
   clearTimeout(state.searchTimer);
+  stopTaskRowMotion();
   state.categories = [];
   state.tasks = [];
   state.stats = null;
@@ -411,8 +498,20 @@ function clearWorkspaceUi() {
   state.lastLoadedDate = null;
 
   el.taskList.innerHTML = "";
+  el.taskList.setAttribute("aria-busy", "false");
+  if (el.tasksCount) {
+    el.tasksCount.textContent = "";
+  }
   el.categoryList.innerHTML = "";
   el.mobileCategoryStrip.innerHTML = "";
+  if (el.categoryForm) {
+    el.categoryForm.reset();
+    if (el.newCategoryColor) el.newCategoryColor.value = "#0b6a55";
+  }
+  if (el.mobileCategoryForm) {
+    el.mobileCategoryForm.reset();
+    if (el.mobileCategoryColor) el.mobileCategoryColor.value = "#0b6a55";
+  }
   if (el.mobileCategoryManageList) {
     el.mobileCategoryManageList.innerHTML = "";
     el.mobileCategoryManageList.hidden = true;
@@ -473,6 +572,7 @@ function showAuthView(message = "", focusAuth = false) {
   state.showingShowcase = true;
   closeAllModals();
   clearWorkspaceUi();
+  resetPasswordVisibility();
   if (el.loginForm) el.loginForm.reset();
   if (el.registerForm) el.registerForm.reset();
   hideGlobalError();
@@ -522,6 +622,7 @@ function handleApiError(err, fallbackMessage = "Произошла ошибка"
 }
 
 const modalReturnFocus = new WeakMap();
+const modalReturnFocusKey = new WeakMap();
 
 function getTopOpenModal() {
   if (!el.confirmModal.hidden) return el.confirmModal;
@@ -547,6 +648,17 @@ function openModal(modalElement) {
   }
   if (document.activeElement instanceof HTMLElement && !modalElement.contains(document.activeElement)) {
     modalReturnFocus.set(modalElement, document.activeElement);
+    const stableKey =
+      document.activeElement.dataset.focusKey
+        ? { attr: "data-focus-key", value: document.activeElement.dataset.focusKey }
+        : document.activeElement.dataset.catFocusKey
+          ? { attr: "data-cat-focus-key", value: document.activeElement.dataset.catFocusKey }
+          : null;
+    if (stableKey) {
+      modalReturnFocusKey.set(modalElement, stableKey);
+    } else {
+      modalReturnFocusKey.delete(modalElement);
+    }
     state.lastFocusedElement = document.activeElement;
   }
   modalElement.hidden = false;
@@ -580,8 +692,20 @@ function closeModal(modalElement) {
     resolve(false);
   }
 
-  const returnTarget = modalReturnFocus.get(modalElement) || state.lastFocusedElement;
+  let returnTarget = modalReturnFocus.get(modalElement) || state.lastFocusedElement;
+  const savedKey = modalReturnFocusKey.get(modalElement);
   modalReturnFocus.delete(modalElement);
+  modalReturnFocusKey.delete(modalElement);
+
+  if (
+    (!returnTarget || !document.contains(returnTarget) || returnTarget.closest("[hidden]")) &&
+    savedKey
+  ) {
+    const rebuilt = document.querySelector(`[${savedKey.attr}="${CSS.escape(savedKey.value)}"]`);
+    if (rebuilt instanceof HTMLElement && !rebuilt.disabled && !rebuilt.closest("[hidden]")) {
+      returnTarget = rebuilt;
+    }
+  }
 
   if (
     el.taskModal.hidden &&
@@ -598,7 +722,7 @@ function closeModal(modalElement) {
     document.contains(returnTarget) &&
     !returnTarget.closest("[hidden]")
   ) {
-    returnTarget.focus();
+    returnTarget.focus({ preventScroll: true });
   }
 }
 
@@ -633,6 +757,7 @@ function resetFilters() {
   state.search = "";
   state.sort = "created_at";
   el.filterSearch.value = "";
+  syncSearchControls();
   el.filterStatus.value = "all";
   el.filterPriority.value = "";
   el.filterSort.value = "created_at";
@@ -697,7 +822,7 @@ function renderStats() {
   el.wsProgressFill.style.transform = `scaleX(${ratio.toFixed(4)})`;
 }
 
-function renderCategories() {
+function renderCategories({ scrollMobile = false } = {}) {
   let focusedCatKey = null;
   let focusedZone = null;
   let focusedIdx = -1;
@@ -755,7 +880,7 @@ function renderCategories() {
   allPill.textContent = "Все";
   allPill.addEventListener("click", () => {
     state.selectedCategoryId = null;
-    renderCategories();
+    renderCategories({ scrollMobile: true });
     syncActiveFiltersUi();
     loadTasks();
   });
@@ -830,7 +955,7 @@ function renderCategories() {
     pill.appendChild(document.createTextNode(cat.name));
     pill.addEventListener("click", () => {
       state.selectedCategoryId = cat.id;
-      renderCategories();
+      renderCategories({ scrollMobile: true });
       syncActiveFiltersUi();
       loadTasks();
     });
@@ -888,9 +1013,14 @@ function renderCategories() {
   }
   el.taskCategory.value = currentVal;
 
-  const activeMobilePill = el.mobileCategoryStrip.querySelector(".cat-pill--active");
-  if (activeMobilePill && typeof activeMobilePill.scrollIntoView === "function") {
-    activeMobilePill.scrollIntoView({ block: "nearest", inline: "nearest" });
+  if (scrollMobile && el.mobileCategoryStrip) {
+    const activeMobilePill = el.mobileCategoryStrip.querySelector(".cat-pill--active");
+    if (activeMobilePill) {
+      const strip = el.mobileCategoryStrip;
+      const targetLeft =
+        activeMobilePill.offsetLeft - Math.max(0, (strip.clientWidth - activeMobilePill.offsetWidth) / 2);
+      strip.scrollLeft = Math.max(0, targetLeft);
+    }
   }
 
   if (focusedZone && !el.appView.hidden && !getTopOpenModal()) {
@@ -950,7 +1080,8 @@ function createChip(text, modifier = "", dotColor = null) {
   return span;
 }
 
-function renderTasks() {
+function renderTasks({ animate = false } = {}) {
+  const prevRowTops = animate ? captureTaskRowTops() : null;
   let focusedKey = null;
   let focusedRowIdx = -1;
   const activeEl = document.activeElement;
@@ -963,6 +1094,22 @@ function renderTasks() {
   }
 
   el.taskList.innerHTML = "";
+
+  if (el.tasksCount) {
+    if (state.stats) {
+      const total = state.stats.total;
+      const shown = state.tasks.length;
+      if (total === 0) {
+        el.tasksCount.textContent = "";
+      } else if (hasActiveFilters()) {
+        el.tasksCount.textContent = `Найдено ${shown} из ${total}`;
+      } else {
+        el.tasksCount.textContent = `Показано ${shown} из ${total}`;
+      }
+    } else {
+      el.tasksCount.textContent = "";
+    }
+  }
 
   if (state.tasks.length === 0) {
     el.tasksEmpty.hidden = false;
@@ -980,11 +1127,11 @@ function renderTasks() {
   }
   el.tasksEmpty.hidden = true;
 
-  state.tasks.forEach((task, index) => {
+  state.tasks.forEach((task) => {
     const li = document.createElement("li");
     const prioClass = `task-row--prio-${task.priority || "medium"}`;
     li.className = `task-row ${prioClass} ${task.is_completed ? "task-row--completed" : ""}`;
-    li.style.setProperty("--row-index", String(Math.min(index, 8)));
+    li.dataset.taskId = String(task.id);
 
     const mainRow = document.createElement("div");
     mainRow.className = "task-row__main";
@@ -1051,6 +1198,7 @@ function renderTasks() {
     detailBtn.className = "btn btn--secondary btn--compact";
     detailBtn.dataset.focusKey = `task:${task.id}:detail`;
     detailBtn.textContent = "Подробнее";
+    detailBtn.setAttribute("aria-label", `Подробнее о задаче «${task.title}»`);
     detailBtn.addEventListener("click", () => openDetailModal(task.id));
 
     const editBtn = document.createElement("button");
@@ -1058,6 +1206,7 @@ function renderTasks() {
     editBtn.className = "btn btn--ghost btn--compact";
     editBtn.dataset.focusKey = `task:${task.id}:edit`;
     editBtn.textContent = "Изменить";
+    editBtn.setAttribute("aria-label", `Изменить задачу «${task.title}»`);
     editBtn.addEventListener("click", () => openTaskModal(task));
 
     const delBtn = document.createElement("button");
@@ -1065,6 +1214,7 @@ function renderTasks() {
     delBtn.className = "btn btn--danger-ghost btn--compact";
     delBtn.dataset.focusKey = `task:${task.id}:delete`;
     delBtn.textContent = "Удалить";
+    delBtn.setAttribute("aria-label", `Удалить задачу «${task.title}»`);
     delBtn.addEventListener("click", () => handleDeleteTask(task));
 
     actions.appendChild(detailBtn);
@@ -1075,6 +1225,10 @@ function renderTasks() {
     li.appendChild(actions);
     el.taskList.appendChild(li);
   });
+
+  if (animate) {
+    animateSurvivingTaskRows(prevRowTops);
+  }
 
   if (focusedKey && !el.appView.hidden) {
     const exact = el.taskList.querySelector(`[data-focus-key="${focusedKey}"]`);
@@ -1092,20 +1246,25 @@ function renderTasks() {
 
 async function loadWorkspace() {
   hideGlobalError();
-  el.tasksLoading.hidden = false;
-  el.tasksEmpty.hidden = true;
+  const isInitialLoad = !state.lastLoadedDate && state.tasks.length === 0;
+  if (isInitialLoad) {
+    el.tasksLoading.hidden = false;
+    el.tasksEmpty.hidden = true;
+  }
   const workspaceSeq = ++state.workspaceRequestSeq;
+  const sessionSeq = state.sessionRequestSeq;
+  const token = api.getToken();
   try {
     const categories = await api.getCategories();
-    if (workspaceSeq !== state.workspaceRequestSeq || !state.user) {
+    if (workspaceSeq !== state.workspaceRequestSeq || !isSameSession(sessionSeq, token)) {
       return;
     }
     state.categories = categories;
     renderCategories();
     syncActiveFiltersUi();
-    await loadTasks();
+    await loadTasks({ animate: !isInitialLoad });
   } catch (err) {
-    if (workspaceSeq !== state.workspaceRequestSeq || !state.user) {
+    if (workspaceSeq !== state.workspaceRequestSeq || !isSameSession(sessionSeq, token)) {
       return;
     }
     el.tasksLoading.hidden = true;
@@ -1113,12 +1272,19 @@ async function loadWorkspace() {
   }
 }
 
-async function loadTasks() {
+async function loadTasks({ animate = false } = {}) {
   hideGlobalError();
-  el.tasksLoading.hidden = false;
-  el.tasksEmpty.hidden = true;
+  const isInitialLoad = !state.lastLoadedDate && state.tasks.length === 0;
+  if (isInitialLoad) {
+    el.tasksLoading.hidden = false;
+    el.tasksEmpty.hidden = true;
+  } else {
+    el.taskList.setAttribute("aria-busy", "true");
+  }
 
   const requestSeq = ++state.tasksRequestSeq;
+  const sessionSeq = state.sessionRequestSeq;
+  const token = api.getToken();
   const params = {
     sort: state.sort,
     search: state.search,
@@ -1135,7 +1301,7 @@ async function loadTasks() {
 
   try {
     const [rawTasks, stats] = await Promise.all([api.getTasks(params), api.getStats()]);
-    if (requestSeq !== state.tasksRequestSeq) {
+    if (requestSeq !== state.tasksRequestSeq || !isSameSession(sessionSeq, token)) {
       return;
     }
     state.tasks = rawTasks;
@@ -1143,14 +1309,16 @@ async function loadTasks() {
     state.workspaceDatesStale = false;
     state.lastLoadedDate = getLocalTodayIso();
     el.tasksLoading.hidden = true;
+    el.taskList.setAttribute("aria-busy", "false");
     renderStats();
     syncActiveFiltersUi();
-    renderTasks();
+    renderTasks({ animate: animate && !isInitialLoad });
   } catch (err) {
-    if (requestSeq !== state.tasksRequestSeq) {
+    if (requestSeq !== state.tasksRequestSeq || !isSameSession(sessionSeq, token)) {
       return;
     }
     el.tasksLoading.hidden = true;
+    el.taskList.setAttribute("aria-busy", "false");
     handleApiError(err, "Не удалось загрузить задачи");
   }
 }
@@ -1222,20 +1390,25 @@ async function handleSaveTask(event) {
   }
 
   const saveModalSeq = state.taskModalSessionSeq;
+  const sessionSeq = state.sessionRequestSeq;
+  const token = api.getToken();
   if (el.btnSaveTask) el.btnSaveTask.disabled = true;
   try {
     if (existingId) {
       await api.updateTask(existingId, payload);
+      if (!isSameSession(sessionSeq, token)) return;
       showToast("Задача обновлена");
     } else {
       await api.createTask(payload);
+      if (!isSameSession(sessionSeq, token)) return;
       showToast("Задача создана");
     }
     if (saveModalSeq === state.taskModalSessionSeq) {
       closeModal(el.taskModal);
     }
-    await loadTasks();
+    await loadTasks({ animate: true });
     if (
+      isSameSession(sessionSeq, token) &&
       state.activeDetailTaskId &&
       existingId === state.activeDetailTaskId &&
       !el.detailModal.hidden
@@ -1243,6 +1416,7 @@ async function handleSaveTask(event) {
       await renderDetailTask(existingId);
     }
   } catch (err) {
+    if (!isSameSession(sessionSeq, token)) return;
     if (err.status === 401) {
       handleApiError(err);
       return;
@@ -1276,18 +1450,22 @@ async function handleToggleTask(taskId, checkboxEl = null) {
   }
   if (checkboxEl) checkboxEl.disabled = true;
 
+  const sessionSeq = state.sessionRequestSeq;
+  const token = api.getToken();
   let toggledOk = false;
   try {
     if (!el.detailModal.hidden && state.activeDetailTaskId === taskId) {
       hideDetailError();
     }
     await api.toggleTask(taskId);
+    if (!isSameSession(sessionSeq, token)) return;
     toggledOk = true;
-    await loadTasks();
-    if (state.activeDetailTaskId === taskId && !el.detailModal.hidden) {
+    await loadTasks({ animate: true });
+    if (isSameSession(sessionSeq, token) && state.activeDetailTaskId === taskId && !el.detailModal.hidden) {
       await renderDetailTask(taskId);
     }
   } catch (err) {
+    if (!isSameSession(sessionSeq, token)) return;
     if (checkboxEl && !toggledOk) {
       checkboxEl.checked = !checkboxEl.checked;
     }
@@ -1344,18 +1522,22 @@ async function handleToggleTask(taskId, checkboxEl = null) {
 }
 
 async function handleDeleteTask(task) {
+  const sessionSeq = state.sessionRequestSeq;
+  const token = api.getToken();
   const confirmed = await askConfirm(
     "Удалить задачу?",
     `Задача «${task.title}» и все её подзадачи будут удалены без возможности восстановления.`,
     "Удалить задачу"
   );
-  if (!confirmed) return;
+  if (!confirmed || !isSameSession(sessionSeq, token)) return;
 
   try {
     await api.deleteTask(task.id);
+    if (!isSameSession(sessionSeq, token)) return;
     showToast("Задача удалена");
-    await loadTasks();
+    await loadTasks({ animate: true });
   } catch (err) {
+    if (!isSameSession(sessionSeq, token)) return;
     handleApiError(err, "Не удалось удалить задачу");
   }
 }
@@ -1421,21 +1603,25 @@ async function handleSaveCategory(event) {
 }
 
 async function handleDeleteCategory(cat) {
+  const sessionSeq = state.sessionRequestSeq;
+  const token = api.getToken();
   const confirmed = await askConfirm(
     "Удалить категорию?",
     `Категория «${cat.name}» будет удалена. Все задачи сохранятся и перейдут в раздел без категории.`,
     "Удалить категорию"
   );
-  if (!confirmed) return;
+  if (!confirmed || !isSameSession(sessionSeq, token)) return;
 
   try {
     await api.deleteCategory(cat.id);
+    if (!isSameSession(sessionSeq, token)) return;
     if (state.selectedCategoryId === cat.id) {
       state.selectedCategoryId = null;
     }
     showToast("Категория удалена");
     await loadWorkspace();
   } catch (err) {
+    if (!isSameSession(sessionSeq, token)) return;
     handleApiError(err, "Не удалось удалить категорию");
   }
 }
@@ -1445,14 +1631,18 @@ async function submitNewCategory(nameInput, colorInput, onSuccess, submitBtn = n
   const name = nameInput.value.trim();
   const color = colorInput.value;
   if (!name) return;
+  const sessionSeq = state.sessionRequestSeq;
+  const token = api.getToken();
   if (submitBtn) submitBtn.disabled = true;
   try {
     await api.createCategory({ name, color });
+    if (!isSameSession(sessionSeq, token)) return;
     nameInput.value = "";
     showToast("Категория добавлена");
     if (onSuccess) onSuccess();
     await loadWorkspace();
   } catch (err) {
+    if (!isSameSession(sessionSeq, token)) return;
     handleApiError(err, "Не удалось создать категорию");
   } finally {
     if (submitBtn) submitBtn.disabled = false;
@@ -1529,12 +1719,15 @@ async function renderDetailTask(taskId, expectedSeq = null) {
         async (cbEl) => {
           if (cbEl.disabled) return;
           const hadFocus = document.activeElement === cbEl;
+          const sessionSeq = state.sessionRequestSeq;
+          const token = api.getToken();
           cbEl.disabled = true;
           let toggledSubOk = false;
           let rebuilt = null;
           try {
             hideDetailError();
             await api.toggleSubtask(sub.id);
+            if (!isSameSession(sessionSeq, token)) return;
             toggledSubOk = true;
             if (state.activeDetailTaskId === task.id && !el.detailModal.hidden) {
               const rendered = await renderDetailTask(task.id);
@@ -1544,6 +1737,7 @@ async function renderDetailTask(taskId, expectedSeq = null) {
             }
             await loadTasks();
           } catch (err) {
+            if (!isSameSession(sessionSeq, token)) return;
             if (!toggledSubOk) {
               cbEl.checked = !cbEl.checked;
             }
@@ -1592,16 +1786,20 @@ async function renderDetailTask(taskId, expectedSeq = null) {
       delBtn.addEventListener("click", async () => {
         if (delBtn.disabled) return;
         const hadFocus = document.activeElement === delBtn;
+        const sessionSeq = state.sessionRequestSeq;
+        const token = api.getToken();
         delBtn.disabled = true;
         let renderedAfterDelete = false;
         try {
           hideDetailError();
           await api.deleteSubtask(sub.id);
+          if (!isSameSession(sessionSeq, token)) return;
           if (state.activeDetailTaskId === task.id && !el.detailModal.hidden) {
             renderedAfterDelete = await renderDetailTask(task.id);
           }
           await loadTasks();
         } catch (err) {
+          if (!isSameSession(sessionSeq, token)) return;
           handleDetailError(err, "Не удалось удалить подзадачу");
         } finally {
           if (delBtn.isConnected) {
@@ -1679,23 +1877,45 @@ async function enterDemoWorkspace() {
     scrollToAuth();
     return;
   }
+  const reqSeq = ++state.sessionRequestSeq;
   try {
     const result = await api.login({ login: "demo_user", password: "demo" });
-    state.sessionRequestSeq += 1;
+    if (reqSeq !== state.sessionRequestSeq) return;
     state.pendingRequestedView = null;
     api.setToken(result.access_token);
     state.user = result.user;
+    resetPasswordVisibility();
     if (el.loginForm) el.loginForm.reset();
     if (el.registerForm) el.registerForm.reset();
     showAppView({ autoLoad: false });
-    showToast("Открыт интерактивный демо-режим");
+    if (!flushDemoRecoveryNotice()) {
+      showToast("Открыт интерактивный демо-режим");
+    }
     await loadWorkspace();
   } catch (err) {
+    if (reqSeq !== state.sessionRequestSeq) return;
     showGlobalError(err.message || "Не удалось открыть демо");
   }
 }
 
 function bindEvents() {
+  if (el.loginForm) el.loginForm.removeAttribute("inert");
+  if (el.registerForm) el.registerForm.removeAttribute("inert");
+
+  document.querySelectorAll("[data-toggle-password]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetId = btn.getAttribute("data-toggle-password");
+      const input = targetId ? document.getElementById(targetId) : null;
+      if (!input) return;
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      btn.setAttribute("aria-pressed", String(show));
+      const label = show ? "Скрыть пароль" : "Показать пароль";
+      btn.setAttribute("aria-label", label);
+      btn.setAttribute("title", label);
+    });
+  });
+
   el.tabLogin.addEventListener("click", () => setAuthTab("login"));
   el.tabRegister.addEventListener("click", () => setAuthTab("register"));
   el.authSegmented.addEventListener("keydown", (event) => {
@@ -1783,18 +2003,22 @@ function bindEvents() {
       showAuthError("Заполните логин и пароль");
       return;
     }
+    const reqSeq = ++state.sessionRequestSeq;
     if (el.loginSubmitBtn) el.loginSubmitBtn.disabled = true;
     try {
       const result = await api.login({ login, password });
-      state.sessionRequestSeq += 1;
+      if (reqSeq !== state.sessionRequestSeq) return;
       state.pendingRequestedView = null;
       api.setToken(result.access_token);
       state.user = result.user;
+      resetPasswordVisibility();
       el.loginForm.reset();
       el.registerForm.reset();
       showAppView({ autoLoad: false });
+      flushDemoRecoveryNotice();
       await loadWorkspace();
     } catch (err) {
+      if (reqSeq !== state.sessionRequestSeq) return;
       showAuthError(err.message || "Ошибка авторизации");
     } finally {
       if (el.loginSubmitBtn) el.loginSubmitBtn.disabled = false;
@@ -1821,19 +2045,24 @@ function bindEvents() {
       showAuthError("Пароль превышает допустимую длину (72 байта в UTF-8)");
       return;
     }
+    const reqSeq = ++state.sessionRequestSeq;
     if (el.registerSubmitBtn) el.registerSubmitBtn.disabled = true;
     try {
       const result = await api.register({ username, email, password });
-      state.sessionRequestSeq += 1;
+      if (reqSeq !== state.sessionRequestSeq) return;
       state.pendingRequestedView = null;
       api.setToken(result.access_token);
       state.user = result.user;
+      resetPasswordVisibility();
       el.loginForm.reset();
       el.registerForm.reset();
       showAppView({ autoLoad: false });
-      showToast("Учётная запись создана");
+      if (!flushDemoRecoveryNotice()) {
+        showToast("Учётная запись создана");
+      }
       await loadWorkspace();
     } catch (err) {
+      if (reqSeq !== state.sessionRequestSeq) return;
       showAuthError(err.message || "Не удалось зарегистрироваться");
     } finally {
       if (el.registerSubmitBtn) el.registerSubmitBtn.disabled = false;
@@ -1903,20 +2132,34 @@ function bindEvents() {
   el.subtaskForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (el.subtaskSubmitBtn && el.subtaskSubmitBtn.disabled) return;
-    const title = el.newSubtaskTitle.value.trim();
+    const rawDraft = el.newSubtaskTitle.value;
+    const title = rawDraft.trim();
     const targetTaskId = state.activeDetailTaskId;
+    const detailSeq = state.detailRequestSeq;
+    const sessionSeq = state.sessionRequestSeq;
+    const token = api.getToken();
     if (!title || !targetTaskId) return;
     if (el.subtaskSubmitBtn) el.subtaskSubmitBtn.disabled = true;
     try {
       hideDetailError();
       await api.createSubtask(targetTaskId, title);
-      el.newSubtaskTitle.value = "";
+      if (!isSameSession(sessionSeq, token)) return;
+      if (
+        detailSeq === state.detailRequestSeq &&
+        state.activeDetailTaskId === targetTaskId &&
+        el.newSubtaskTitle.value === rawDraft
+      ) {
+        el.newSubtaskTitle.value = "";
+      }
       if (state.activeDetailTaskId === targetTaskId && !el.detailModal.hidden) {
         await renderDetailTask(targetTaskId);
       }
       await loadTasks();
     } catch (err) {
-      handleDetailError(err, "Не удалось добавить подзадачу");
+      if (!isSameSession(sessionSeq, token)) return;
+      if (detailSeq === state.detailRequestSeq && state.activeDetailTaskId === targetTaskId) {
+        handleDetailError(err, "Не удалось добавить подзадачу");
+      }
     } finally {
       if (el.subtaskSubmitBtn) el.subtaskSubmitBtn.disabled = false;
     }
@@ -1952,29 +2195,57 @@ function bindEvents() {
   });
 
   el.filterSearch.addEventListener("input", () => {
+    syncSearchControls();
     clearTimeout(state.searchTimer);
     state.searchTimer = setTimeout(() => {
       state.search = el.filterSearch.value;
       syncActiveFiltersUi();
       loadTasks();
-    }, 240);
+    }, 220);
   });
+
+  el.filterSearch.addEventListener("focus", syncSearchControls);
+  el.filterSearch.addEventListener("blur", syncSearchControls);
+  el.filterSearch.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && el.filterSearch.value) {
+      event.preventDefault();
+      event.stopPropagation();
+      clearTimeout(state.searchTimer);
+      el.filterSearch.value = "";
+      state.search = "";
+      syncSearchControls();
+      syncActiveFiltersUi();
+      loadTasks();
+    }
+  });
+
+  if (el.btnClearSearch) {
+    el.btnClearSearch.addEventListener("click", () => {
+      clearTimeout(state.searchTimer);
+      el.filterSearch.value = "";
+      state.search = "";
+      syncSearchControls();
+      syncActiveFiltersUi();
+      el.filterSearch.focus({ preventScroll: true });
+      loadTasks();
+    });
+  }
 
   el.filterStatus.addEventListener("change", () => {
     state.statusFilter = el.filterStatus.value;
     syncActiveFiltersUi();
-    loadTasks();
+    loadTasks({ animate: true });
   });
 
   el.filterPriority.addEventListener("change", () => {
     state.priorityFilter = el.filterPriority.value;
     syncActiveFiltersUi();
-    loadTasks();
+    loadTasks({ animate: true });
   });
 
   el.filterSort.addEventListener("change", () => {
     state.sort = el.filterSort.value;
-    loadTasks();
+    loadTasks({ animate: true });
   });
 
   // Confirm modal actions
@@ -2118,14 +2389,17 @@ async function initSession() {
   if (api.isDemoMode) {
     el.btnTopbarDemo.hidden = false;
     el.authDemoWrap.hidden = false;
+    if (el.demoModeBanner) {
+      el.demoModeBanner.hidden = false;
+    }
     const authLead = document.querySelector(".auth-shell__lead");
     if (authLead) {
       authLead.textContent =
-        "Создайте собственный профиль прямо в браузере или откройте готовое демо — аккаунты, категории и задачи изолированы и сохраняются локально.";
+        "Автономное учебное демо в браузере: профили и задачи сохраняются локально в этом браузере. Не используйте здесь реальные пароли.";
     }
     const authSub = document.querySelector(".auth-card__sub");
     if (authSub) {
-      authSub.textContent = "Локальные профили в браузере · проверка пароля и изоляция данных";
+      authSub.textContent = "Учебное локальное хранилище браузера · вход по логину или демо-кнопке";
     }
   }
 
@@ -2160,6 +2434,7 @@ async function initSession() {
       return;
     }
     showAppView({ autoLoad: false });
+    flushDemoRecoveryNotice();
     await loadWorkspace();
   } catch (err) {
     if (sessionSeq !== state.sessionRequestSeq || api.getToken() !== token) {

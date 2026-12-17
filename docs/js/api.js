@@ -3,6 +3,7 @@
  * Full-stack version with FastAPI + PostgreSQL runs via Docker Compose (frontend/js/api.js). */
 
 const DEMO_STORE_KEY = "task_planner_ghpages_demo_v4";
+const DEMO_CORRUPT_BACKUP_KEY = "task_planner_ghpages_demo_corrupt_backup";
 const LEGACY_DEMO_STORE_KEYS = [
   "task_planner_ghpages_demo_v3",
   "task_planner_ghpages_demo_v2",
@@ -11,6 +12,10 @@ const LEGACY_DEMO_STORE_KEYS = [
 const DEMO_TOKEN_KEY = "task_planner_ghpages_token";
 const DEMO_TOKEN_PREFIX = "gh-pages-demo-token:";
 const DEMO_DEFAULT_SALT = "tp_demo_v4_static";
+const DEMO_VALID_PRIORITIES = new Set(["low", "medium", "high"]);
+const DEMO_VALID_STATUSES = new Set(["todo", "in_progress", "done"]);
+
+let _storageRecoveryNotice = null;
 
 const DEFAULT_USER_CATEGORIES = [
   { name: "Учёба", color: "#2563eb" },
@@ -991,6 +996,15 @@ function _loadStore() {
         return _syncSeedDatesIfNeeded(parsed);
       }
     } catch (_e) {}
+    // Preserve unreadable payload in backup key instead of silently discarding it
+    const backedUp = _safeSetItem(DEMO_CORRUPT_BACKUP_KEY, v4Res.value).ok;
+    _storageRecoveryNotice = backedUp
+      ? "Повреждённые локальные данные демо сохранены в резервный ключ браузера, открыт чистый учебный набор."
+      : "Повреждённые локальные данные демо не удалось прочитать, открыт чистый учебный набор.";
+    const freshFallback = _createInitialStore();
+    _memoryStore = freshFallback;
+    _memoryAuthoritative = true;
+    return freshFallback;
   }
 
   if (!v4Res.ok && _isValidStore(_memoryStore)) {
@@ -1005,8 +1019,11 @@ function _loadStore() {
         if (_isValidLegacyStore(parsed)) {
           const migrated = _migrateLegacyStore(parsed, legacyKey);
           _syncSeedDatesIfNeeded(migrated, new Date(), { persist: false });
+          const hasUnclaimedPersonalProfile = migrated.users.some(
+            (u) => u.id === 1 && !u.passwordHash
+          );
           const saved = _saveStore(migrated);
-          if (saved) {
+          if (saved && !hasUnclaimedPersonalProfile) {
             LEGACY_DEMO_STORE_KEYS.forEach(_safeRemoveItem);
           }
           return migrated;
@@ -1075,6 +1092,12 @@ function _hydrateTask(store, task) {
 const api = {
   isDemoMode: true,
 
+  consumeRecoveryNotice() {
+    const notice = _storageRecoveryNotice;
+    _storageRecoveryNotice = null;
+    return notice;
+  },
+
   getToken() {
     if (_memoryTokenAuthoritative) {
       return _memoryToken;
@@ -1098,9 +1121,14 @@ const api = {
   },
 
   async register(data) {
-    const username = (data.username || "").trim();
-    const email = (data.email || "").trim().toLowerCase();
+    const rawUsername = typeof data.username === "string" ? data.username : "";
+    const rawEmail = typeof data.email === "string" ? data.email : "";
     const password = typeof data.password === "string" ? data.password : "";
+    if (rawUsername.includes("\u0000") || rawEmail.includes("\u0000") || password.includes("\u0000")) {
+      throw new ApiError("Поля формы содержат недопустимый символ", 422);
+    }
+    const username = rawUsername.trim();
+    const email = rawEmail.trim().toLowerCase();
     if (username.length < 3 || username.length > 50) {
       throw new ApiError("Имя пользователя должно содержать от 3 до 50 символов", 422);
     }
@@ -1179,8 +1207,12 @@ const api = {
   },
 
   async login(data) {
-    const login = (data.login || "").trim().toLowerCase();
+    const rawLogin = typeof data.login === "string" ? data.login : "";
     const password = typeof data.password === "string" ? data.password : "";
+    if (rawLogin.includes("\u0000") || password.includes("\u0000")) {
+      throw new ApiError("Поля входа содержат недопустимый символ", 422);
+    }
+    const login = rawLogin.trim().toLowerCase();
     if (!login || !password) {
       throw new ApiError("Заполните логин и пароль", 422);
     }
@@ -1225,7 +1257,11 @@ const api = {
   },
 
   async createCategory(data) {
-    const name = (data.name || "").trim();
+    const rawName = typeof data.name === "string" ? data.name : "";
+    if (rawName.includes("\u0000")) {
+      throw new ApiError("Поле «Название категории» содержит недопустимый символ", 422);
+    }
+    const name = rawName.trim();
     const color = (data.color || "#0b6a55").trim().toLowerCase();
     if (!name || name.length > 60) {
       throw new ApiError("Поле «Название категории» должно содержать от 1 до 60 символов", 422);
@@ -1267,6 +1303,9 @@ const api = {
       throw new ApiError("Категория не найдена", 404);
     }
 
+    if (typeof data.name === "string" && data.name.includes("\u0000")) {
+      throw new ApiError("Поле «Название категории» содержит недопустимый символ", 422);
+    }
     const nextName = data.name !== undefined ? (data.name || "").trim() : cat.name;
     const nextColor = data.color !== undefined ? (data.color || "").trim().toLowerCase() : cat.color;
     if (!nextName || nextName.length > 60) {
@@ -1363,6 +1402,9 @@ const api = {
       tasks = tasks.filter((t) => t.category_id === params.category_id);
     }
     if (params.search && params.search.trim()) {
+      if (params.search.includes("\u0000")) {
+        throw new ApiError("Поисковый запрос содержит недопустимый символ", 422);
+      }
       const q = params.search.trim().toLowerCase();
       tasks = tasks.filter(
         (t) =>
@@ -1402,13 +1444,28 @@ const api = {
   },
 
   async createTask(data) {
-    const title = (data.title || "").trim();
+    const rawTitle = typeof data.title === "string" ? data.title : "";
+    if (rawTitle.includes("\u0000")) {
+      throw new ApiError("Поле «Название задачи» содержит недопустимый символ", 422);
+    }
+    const title = rawTitle.trim();
     if (!title || title.length > 200) {
       throw new ApiError("Поле «Название задачи» должно содержать от 1 до 200 символов", 422);
+    }
+    if (typeof data.description === "string" && data.description.includes("\u0000")) {
+      throw new ApiError("Поле «Описание» содержит недопустимый символ", 422);
     }
     const description = data.description ? data.description.trim() || null : null;
     if (description && description.length > 2000) {
       throw new ApiError("Описание задачи не должно превышать 2000 символов", 422);
+    }
+    const priority = data.priority ?? "medium";
+    if (!DEMO_VALID_PRIORITIES.has(priority)) {
+      throw new ApiError("Приоритет должен быть low, medium или high", 422);
+    }
+    const status = data.status ?? "todo";
+    if (!DEMO_VALID_STATUSES.has(status)) {
+      throw new ApiError("Статус должен быть todo, in_progress или done", 422);
     }
     const dueDate = data.due_date || null;
     if (dueDate !== null && !_isValidIsoDateString(dueDate)) {
@@ -1424,7 +1481,6 @@ const api = {
       throw new ApiError("Указанная категория не найдена", 404);
     }
     const nowIso = new Date().toISOString();
-    const status = data.status || "todo";
     const prevNextId = store.nextId;
     const task = {
       id: store.nextId++,
@@ -1432,7 +1488,7 @@ const api = {
       category_id: categoryId,
       title,
       description,
-      priority: data.priority || "medium",
+      priority,
       status,
       is_completed: status === "done",
       due_date: dueDate,
@@ -1491,19 +1547,48 @@ const api = {
       throw new ApiError("Указанная категория не найдена", 404);
     }
 
+    const hasStatus = data.status !== undefined;
+    const hasCompleted = data.is_completed !== undefined;
+    if (data.priority !== undefined && !DEMO_VALID_PRIORITIES.has(data.priority)) {
+      throw new ApiError("Приоритет должен быть low, medium или high", 422);
+    }
+    if (hasStatus && !DEMO_VALID_STATUSES.has(data.status)) {
+      throw new ApiError("Статус должен быть todo, in_progress или done", 422);
+    }
+    if (hasCompleted && typeof data.is_completed !== "boolean") {
+      throw new ApiError("Поле «Флаг выполнения» должно быть логическим", 422);
+    }
+    if (hasStatus && hasCompleted && (data.status === "done") !== data.is_completed) {
+      throw new ApiError("Поля status и is_completed противоречат друг другу", 422);
+    }
+    if (typeof data.title === "string" && data.title.includes("\u0000")) {
+      throw new ApiError("Поле «Название задачи» содержит недопустимый символ", 422);
+    }
+    if (typeof data.description === "string" && data.description.includes("\u0000")) {
+      throw new ApiError("Поле «Описание» содержит недопустимый символ", 422);
+    }
+
     const snapshot = { ...task };
     if (nextDue !== task.due_date && typeof task.seedOffsetDays === "number") {
       task.seedDueCustomized = true;
     }
 
-    const nextStatus = data.status ?? task.status;
+    let nextStatus = task.status;
+    let nextCompleted = task.is_completed;
+    if (hasStatus) {
+      nextStatus = data.status;
+      nextCompleted = data.status === "done";
+    } else if (hasCompleted) {
+      nextCompleted = data.is_completed;
+      nextStatus = data.is_completed ? "done" : task.status === "done" ? "todo" : task.status;
+    }
     Object.assign(task, {
       title: nextTitle,
       description: nextDescription,
       category_id: nextCategoryId,
       priority: data.priority ?? task.priority,
       status: nextStatus,
-      is_completed: nextStatus === "done",
+      is_completed: nextCompleted,
       due_date: nextDue,
       updated_at: new Date().toISOString(),
       userModified: true,
@@ -1545,7 +1630,11 @@ const api = {
   },
 
   async createSubtask(taskId, title) {
-    const cleaned = (title || "").trim();
+    const rawTitle = typeof title === "string" ? title : "";
+    if (rawTitle.includes("\u0000")) {
+      throw new ApiError("Поле «Название подзадачи» содержит недопустимый символ", 422);
+    }
+    const cleaned = rawTitle.trim();
     if (!cleaned || cleaned.length > 200) {
       throw new ApiError("Поле «Название подзадачи» должно содержать от 1 до 200 символов", 422);
     }

@@ -1,6 +1,6 @@
 /* Lightweight PWA service worker: caches static shell and fonts, passes API traffic directly to network. */
 const CACHE_PREFIX = "task-planner-shell-";
-const CACHE_NAME = `${CACHE_PREFIX}v17`;
+const CACHE_NAME = `${CACHE_PREFIX}v18`;
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -11,11 +11,14 @@ const SHELL_ASSETS = [
   "./api-docs/swagger.html",
   "./api-docs/openapi.json",
   "./css/styles.css",
+  "./js/theme.js",
   "./js/api.js",
   "./js/motion.js",
   "./js/app.js",
   "./manifest.webmanifest",
   "./icons/favicon.svg",
+  "./icons/icon-192.png",
+  "./icons/icon-512.png",
   "./images/hero-stage-light.webp",
   "./images/hero-stage-dark.webp",
   "./images/auth-visual.webp"
@@ -99,8 +102,61 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  async function resolveOfflineFallback() {
+    const direct = await caches.match(event.request);
+    if (direct) return direct;
+    if (event.request.mode === "navigate") {
+      const scopeBase = new URL("./", self.registration.scope).pathname;
+      const aboutBare = `${scopeBase}about`;
+      const apiDocsBare = `${scopeBase}api-docs`;
+      if (url.pathname === aboutBare) {
+        const target = new URL("./about/", self.registration.scope);
+        target.search = url.search;
+        target.hash = url.hash;
+        return Response.redirect(target.href, 301);
+      }
+      if (url.pathname === apiDocsBare) {
+        const target = new URL("./api-docs/", self.registration.scope);
+        target.search = url.search;
+        target.hash = url.hash;
+        return Response.redirect(target.href, 301);
+      }
+      if (
+        url.pathname === `${scopeBase}about/` ||
+        url.pathname === `${scopeBase}about/index.html`
+      ) {
+        const aboutFallback =
+          (await caches.match("./about/index.html")) || (await caches.match("./about/"));
+        if (aboutFallback) return aboutFallback;
+      }
+      if (url.pathname === `${scopeBase}api-docs/swagger.html`) {
+        const swaggerFallback = await caches.match("./api-docs/swagger.html");
+        if (swaggerFallback) return swaggerFallback;
+      }
+      if (
+        url.pathname === `${scopeBase}api-docs/` ||
+        url.pathname === `${scopeBase}api-docs/index.html`
+      ) {
+        const apiDocsFallback =
+          (await caches.match("./api-docs/index.html")) || (await caches.match("./api-docs/"));
+        if (apiDocsFallback) return apiDocsFallback;
+      }
+      const fallback = (await caches.match("./index.html")) || (await caches.match("./"));
+      if (fallback) return fallback;
+    }
+    return null;
+  }
+
   let assetCacheWrite = Promise.resolve();
-  const networkPromise = fetch(event.request).then((response) => {
+  const networkPromise = fetch(event.request).then(async (response) => {
+    if (
+      event.request.mode === "navigate" &&
+      response &&
+      (response.status === 502 || response.status === 503 || response.status === 504)
+    ) {
+      const fallback = await resolveOfflineFallback();
+      if (fallback) return fallback;
+    }
     const cacheControl = (response && response.headers.get("Cache-Control") || "").toLowerCase();
     if (
       response &&
@@ -119,38 +175,8 @@ self.addEventListener("fetch", (event) => {
   event.waitUntil(networkPromise.then(() => assetCacheWrite, () => {}));
   event.respondWith(
     networkPromise.catch(async () => {
-      const direct = await caches.match(event.request);
-      if (direct) return direct;
-      if (event.request.mode === "navigate") {
-        if (url.pathname.endsWith("/about")) {
-          return Response.redirect(`${url.pathname}/${url.search}${url.hash}`, 301);
-        }
-        if (url.pathname.endsWith("/api-docs")) {
-          return Response.redirect(`${url.pathname}/${url.search}${url.hash}`, 301);
-        }
-        if (
-          url.pathname.endsWith("/about/") ||
-          url.pathname.endsWith("/about/index.html")
-        ) {
-          const aboutFallback =
-            (await caches.match("./about/index.html")) || (await caches.match("./about/"));
-          if (aboutFallback) return aboutFallback;
-        }
-        if (url.pathname.endsWith("/api-docs/swagger.html")) {
-          const swaggerFallback = await caches.match("./api-docs/swagger.html");
-          if (swaggerFallback) return swaggerFallback;
-        }
-        if (
-          url.pathname.endsWith("/api-docs/") ||
-          url.pathname.endsWith("/api-docs/index.html")
-        ) {
-          const apiDocsFallback =
-            (await caches.match("./api-docs/index.html")) || (await caches.match("./api-docs/"));
-          if (apiDocsFallback) return apiDocsFallback;
-        }
-        const fallback = (await caches.match("./index.html")) || (await caches.match("./"));
-        if (fallback) return fallback;
-      }
+      const fallback = await resolveOfflineFallback();
+      if (fallback) return fallback;
       return new Response("Offline", {
         status: 503,
         headers: { "Content-Type": "text/plain; charset=utf-8" },

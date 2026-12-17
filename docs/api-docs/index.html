@@ -16,18 +16,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap">
-  <script>
-    (function () {
-      try {
-        var saved = localStorage.getItem("task_planner_theme");
-        var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-        var theme = saved === "dark" || saved === "light" ? saved : (prefersDark ? "dark" : "light");
-        if (theme === "dark") {
-          document.documentElement.setAttribute("data-theme", "dark");
-        }
-      } catch (_e) {}
-    })();
-  </script>
+  <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="../css/styles.css">
 </head>
 <body class="page">
@@ -88,7 +77,7 @@
 
         <h1 class="api-hero__title" id="api-docs-title">Документация REST API</h1>
         <p class="api-hero__lead">
-          Полный справочник маршрутов FastAPI для веб-приложения «Планировщик задач» (версия <code>v1.1.1</code>,
+          Полный справочник маршрутов FastAPI для веб-приложения «Планировщик задач» (версия <code>v1.2.0</code>,
           спецификация OpenAPI 3.1). Защищённые запросы используют заголовок <code>Authorization: Bearer &lt;JWT&gt;</code>.
         </p>
 
@@ -97,7 +86,7 @@
           <span class="api-pill"><strong>13</strong> маршрутов</span>
           <span class="api-pill"><strong>5</strong> групп (тегов)</span>
           <span class="api-pill">OpenAPI <strong>3.1.0</strong></span>
-          <span class="api-pill">Версия <strong>v1.1.1</strong></span>
+          <span class="api-pill">Версия <strong>v1.2.0</strong></span>
         </div>
 
         <div class="api-notice" role="region" aria-label="Режимы работы документации и сервера">
@@ -521,41 +510,6 @@
 
   <script>
     (function () {
-      var THEME_KEY = "task_planner_theme";
-      var btn = document.getElementById("btn-theme-toggle");
-
-      function applyTheme(theme) {
-        if (theme === "dark") {
-          document.documentElement.setAttribute("data-theme", "dark");
-          if (btn) {
-            btn.setAttribute("aria-label", "Включить светлую тему");
-            btn.setAttribute("title", "Светлая тема");
-          }
-        } else {
-          document.documentElement.removeAttribute("data-theme");
-          if (btn) {
-            btn.setAttribute("aria-label", "Включить тёмную тему");
-            btn.setAttribute("title", "Тёмная тема");
-          }
-        }
-        var metaTheme = document.querySelector('meta[name="theme-color"]');
-        if (metaTheme) {
-          metaTheme.setAttribute("content", theme === "dark" ? "#0c100f" : "#0b6a55");
-        }
-      }
-
-      applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
-
-      if (btn) {
-        btn.addEventListener("click", function () {
-          var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-          try {
-            localStorage.setItem(THEME_KEY, next);
-          } catch (_e) {}
-          applyTheme(next);
-        });
-      }
-
       var liveBtn = document.getElementById("btn-live-docs");
       var liveHint = document.getElementById("api-live-hint");
 

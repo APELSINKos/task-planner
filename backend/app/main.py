@@ -5,7 +5,9 @@ from datetime import date, datetime, timezone
 import logging
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Response, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import and_, case, func, or_, select, text, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload, selectinload
@@ -66,6 +68,7 @@ OPENAPI_TAGS = [
 ]
 
 ERR_401 = {401: {"model": ErrorOut, "description": "Отсутствует, повреждён или истёк Bearer JWT-токен"}}
+ERR_401_LOGIN = {401: {"model": ErrorOut, "description": "Неверный логин или пароль"}}
 ERR_404 = {404: {"model": ErrorOut, "description": "Ресурс не найден или принадлежит другому пользователю"}}
 ERR_409 = {409: {"model": ErrorOut, "description": "Конфликт уникальности (дубликат логина, email или категории)"}}
 ERR_503 = {503: {"model": ErrorOut, "description": "База данных временно недоступна"}}
@@ -81,6 +84,10 @@ DEFAULT_JWT_SECRETS = {
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     if settings.jwt_secret in DEFAULT_JWT_SECRETS:
+        if settings.environment.strip().lower() == "production":
+            raise RuntimeError(
+                "Default JWT_SECRET is forbidden when ENVIRONMENT=production; set a unique JWT_SECRET."
+            )
         logger.warning(
             "Using default development JWT_SECRET; set a strong unique JWT_SECRET in production."
         )
@@ -117,6 +124,23 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(_request, exc: RequestValidationError):
+    """Return validation details without echoing raw user input (such as passwords)."""
+    sanitized = [
+        {
+            "type": err.get("type", "value_error"),
+            "loc": list(err.get("loc", ())),
+            "msg": err.get("msg", "Ошибка валидации"),
+        }
+        for err in exc.errors()
+    ]
+    return JSONResponse(
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+        content={"detail": sanitized},
+    )
 
 
 def _get_user_category_or_404(db: Session, user_id: int, category_id: int) -> Category:
@@ -199,7 +223,13 @@ def _apply_category_update(db: Session, user_id: int, category_id: int, payload:
 
 
 def _apply_task_update(db: Session, user_id: int, task_id: int, payload: TaskUpdate) -> Task:
-    task = _get_user_task_or_404(db, user_id, task_id)
+    stmt = select(Task).where(Task.id == task_id, Task.user_id == user_id)
+    if db.bind is not None and db.bind.dialect.name != "sqlite":
+        stmt = stmt.with_for_update()
+    task = db.execute(stmt).scalar_one_or_none()
+    if task is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Задача не найдена")
+
     fields = payload.model_fields_set
 
     if "category_id" in fields:
@@ -223,7 +253,14 @@ def _apply_task_update(db: Session, user_id: int, task_id: int, payload: TaskUpd
         task.is_completed = payload.is_completed
         task.status = "done" if payload.is_completed else ("todo" if task.status == "done" else task.status)
 
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Указанная категория не найдена",
+        )
     return _get_user_task_or_404(db, user_id, task.id)
 
 
@@ -312,7 +349,7 @@ def register(payload: UserRegister, db: Session = Depends(get_db)):
     response_model=TokenOut,
     tags=["Аутентификация"],
     summary="Вход по логину или email",
-    responses=ERR_401,
+    responses=ERR_401_LOGIN,
 )
 def login(payload: UserLogin, db: Session = Depends(get_db)):
     """Проверяет пароль (bcrypt) по логину или email без учёта регистра (включая кириллицу) и выдаёт JWT."""
@@ -600,6 +637,11 @@ def list_tasks(
     if category_id is not None:
         stmt = stmt.where(Task.category_id == category_id)
     if search:
+        if "\x00" in search:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="Поисковый запрос содержит недопустимый нулевой символ",
+            )
         term = search.strip()
         if term:
             escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
@@ -685,7 +727,14 @@ def create_task(
         due_date=payload.due_date,
     )
     db.add(task)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Указанная категория не найдена",
+        )
     return _get_user_task_or_404(db, current_user.id, task.id)
 
 
@@ -789,7 +838,14 @@ def create_subtask(
     task = _get_user_task_or_404(db, current_user.id, task_id)
     subtask = Subtask(task_id=task.id, title=payload.title)
     db.add(subtask)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Задача не найдена",
+        )
     db.refresh(subtask)
     return subtask
 

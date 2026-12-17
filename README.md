@@ -1,100 +1,110 @@
 <div align="center">
 
-<img src="frontend/icons/favicon.svg" alt="Логотип Планировщика задач" width="64" height="64" />
+<img src="frontend/icons/favicon.svg" alt="Планировщик задач" width="64" height="64">
 
 # Планировщик задач
 
-**Клиент-серверное веб-приложение для спокойного управления задачами, сроками, категориями и подзадачами**
-
-[![CI](https://github.com/APELSINKos/task-planner/actions/workflows/ci.yml/badge.svg)](https://github.com/APELSINKos/task-planner/actions/workflows/ci.yml)
-[![Live Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0b6a55?style=flat&logo=github&logoColor=white)](https://apelsinkos.github.io/task-planner/)
-[![WCAG 2.0 AA](https://img.shields.io/badge/WCAG%202.0-AA-0b6a55?style=flat)](#-доступность-wcag-20-aa-и-горячие-клавиши)
-[![License: MIT](https://img.shields.io/badge/License-MIT-64748b?style=flat)](LICENSE)
-<br />
-[![Python](https://img.shields.io/badge/Python-3.12-3776ab?style=flat&logo=python&logoColor=white)](backend/Dockerfile)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=flat&logo=fastapi&logoColor=white)](backend/app/main.py)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169e1?style=flat&logo=postgresql&logoColor=white)](docker-compose.yml)
-[![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ed?style=flat&logo=docker&logoColor=white)](docker-compose.yml)
+**Клиент-серверное веб-приложение для управления учебными и личными задачами**
 
 <p>
-  <a href="https://apelsinkos.github.io/task-planner/"><strong>Открыть живое демо →</strong></a>
+  <a href="https://apelsinkos.github.io/task-planner/"><strong>Онлайн-демо (GitHub Pages)</strong></a>
   &nbsp;·&nbsp;
-  <a href="#-возможности">Возможности</a>
+  <a href="https://apelsinkos.github.io/task-planner/about/">О разработчике</a>
   &nbsp;·&nbsp;
-  <a href="#-галерея-интерфейса">Интерфейс</a>
+  <a href="https://apelsinkos.github.io/task-planner/api-docs/">Документация API</a>
   &nbsp;·&nbsp;
-  <a href="#-архитектура-и-база-данных">Архитектура</a>
+  <a href="https://apelsinkos.github.io/task-planner/api-docs/swagger.html">Swagger UI</a>
   &nbsp;·&nbsp;
-  <a href="#-быстрый-запуск">Запуск</a>
-  &nbsp;·&nbsp;
-  <a href="#-rest-api">API</a>
-  &nbsp;·&nbsp;
-  <a href="#-тестирование-ci-и-резервное-копирование">Тесты и CI</a>
+  <a href="#запуск-в-docker">Запуск в Docker</a>
 </p>
 
-<br />
-
-<img src="assets/hero-showcase.png" alt="Интерфейс Планировщика задач на компьютере (тёмная тема) и смартфоне (светлая тема)" width="100%" />
+<p>
+  <a href="https://github.com/APELSINKos/task-planner/actions/workflows/ci.yml">
+    <img src="https://github.com/APELSINKos/task-planner/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI">
+  </a>
+  <img src="https://img.shields.io/badge/Python-3.12-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python 3.12">
+  <img src="https://img.shields.io/badge/FastAPI-0.115-0b6a55?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI">
+  <img src="https://img.shields.io/badge/PostgreSQL-16-336791?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL 16">
+  <img src="https://img.shields.io/badge/Docker-Compose-2496ed?style=flat-square&logo=docker&logoColor=white" alt="Docker Compose">
+  <img src="https://img.shields.io/badge/version-1.2.0-0b6a55?style=flat-square" alt="Version 1.2.0">
+  <img src="https://img.shields.io/badge/license-MIT-4b5a55?style=flat-square" alt="MIT License">
+</p>
 
 </div>
+
+<br>
+
+<p align="center">
+  <img src="assets/hero-showcase.png" alt="Интерфейс планировщика задач на компьютере и смартфоне" width="100%">
+</p>
 
 ---
 
 ## О проекте
 
-**Планировщик задач** — полнофункциональное клиент-серверное веб-приложение, построенное на **FastAPI**, **PostgreSQL 16**, **Nginx 1.27** и нативном **HTML5 / CSS3 / ES6+ JavaScript** без тяжёлых фронтенд-фреймворков.
+Веб-приложение для планирования учебных и личных задач: категории с цветами, приоритеты, сроки выполнения с контролем просрочки, подзадачи, поиск, фильтрация, сортировка и сводная статистика.
 
-В основе интерфейса лежит собственная минималистичная дизайн-система (`Manrope` + `Golos Text`, светлая фарфоровая и тёмная графитовая темы с изумрудным акцентом, студийные растровые фоны WebP и нативная скролл-анимация без визуального шума). Весь стек разворачивается одной командой через **Docker Compose**, а полноценная автономная версия работает прямо в браузере на **GitHub Pages**.
-
-### Два режима работы
-
-| Режим | Как открыть | Хранение данных и аккаунты | Когда использовать |
-|---|---|---|---|
-| **Онлайн-демо (GitHub Pages)** | [apelsinkos.github.io/task-planner](https://apelsinkos.github.io/task-planner/) · [О разработчике](https://apelsinkos.github.io/task-planner/about/) · [Документация API](https://apelsinkos.github.io/task-planner/api-docs/) *(24/7 без Docker)* | Раздельные локальные профили в `localStorage` с проверкой пароля (PBKDF2-SHA256 + соль), изоляцией задач, динамическими датами и статическим Swagger UI (`openapi.json`) | Быстрый просмотр, проверка интерфейса, регистрация/вход, изучение OpenAPI-документации и тестирование на смартфоне без установки |
-| **Полный стек (Docker Compose)** | `docker compose up --build -d` → `http://localhost:8080` | Реальная СУБД **PostgreSQL 16** (постоянный том `pgdata`), **FastAPI**, **Bearer JWT (HS256)**, `bcrypt`, Swagger UI (`/docs` и `/api-docs/`) и бэкапы `pg_dump` | Локальная эксплуатация, проверка REST API, автотестов `pytest` и многопользовательской БД |
+Проект работает в двух независимых режимах:
+- **Серверная версия (Docker Compose):** Nginx 1.27, FastAPI и PostgreSQL 16 с аутентификацией Bearer JWT (HS256), хешированием паролей `bcrypt` и полной изоляцией записей между пользователями.
+- **Автономная витрина (GitHub Pages):** статический клиент (`docs/`) с локальным хранилищем браузера для быстрого ознакомления без установки Docker, страницей [«О разработчике»](https://apelsinkos.github.io/task-planner/about/) и [справочником REST API](https://apelsinkos.github.io/task-planner/api-docs/).
 
 ---
 
-## ✨ Возможности
+## Как проверить проект (сценарий для Code Review)
+
+1. **Быстрая проверка в браузере (без установки):**
+   - Откройте [онлайн-демо](https://apelsinkos.github.io/task-planner/), проверьте светлую и тёмную тему, интерактивный пример на стартовой странице и кнопку «Открыть демо-планировщик».
+   - В рабочей области протестируйте поиск (`/`), очистку поиска (`×` или `Esc`), фильтры по статусу и приоритету, сортировку, создание задачи (`N`), добавление и удаление категорий, открытие карточки задачи с подзадачами.
+   - Откройте [страницу о разработчике](https://apelsinkos.github.io/task-planner/about/) и [документацию API](https://apelsinkos.github.io/task-planner/api-docs/) (таблица маршрутов, `openapi.json` и интерактивный Swagger UI).
+2. **Локальный запуск полного стека в Docker:**
+   - Выполните `docker compose up --build -d` (работает сразу без создания `.env` и с копией `.env.example`).
+   - Откройте `http://localhost:8080`, зарегистрируйте аккаунт, создайте категорию и задачу с подзадачами, перезагрузите страницу и проверьте сохранение в PostgreSQL.
+   - Проверьте живой Swagger UI по адресу `http://localhost:8080/docs` и состояние БД на `http://localhost:8080/api/health`.
+3. **Запуск автотестов:**
+   - Прогоните `pytest` на SQLite и PostgreSQL 16 (команды приведены в разделе [«Тестирование»](#тестирование)).
+
+---
+
+## Ключевые возможности
 
 <table>
   <tr>
-    <td valign="top" width="50%">
-      <h3>Управление задачами и аналитика</h3>
+    <td width="50%" valign="top">
+      <h3>Планирование и структура</h3>
       <ul>
-        <li>Полный CRUD задач, цветовых категорий и вложенных подзадач с прогресс-баром выполнения.</li>
-        <li>Три уровня приоритета (<code>low</code>, <code>medium</code>, <code>high</code>), статусы (<code>todo</code>, <code>in_progress</code>, <code>done</code>) и сроки с автоматическим расчётом просрочек.</li>
-        <li>Мгновенная отметка выполнения, быстрый поиск с debounce, фильтрация по статусу/категории/приоритету и сортировка.</li>
-        <li>Сводная статистика в реальном времени: всего, в работе, выполнено, просрочено и прогресс дня.</li>
+        <li>Полный CRUD задач и пользовательских цветовых категорий; для подзадач поддерживаются добавление, переключение выполнения и удаление.</li>
+        <li>Поиск по заголовку и описанию (клавиша <code>/</code>, кнопка очистки <code>×</code> и <code>Esc</code>), фильтры по статусу, приоритету, просрочке и категории, сортировка по дате создания, сроку и приоритету.</li>
+        <li>Счётчики задач (всего, активные, выполненные, просроченные) и общий прогресс выполнения в шапке рабочей области, а также счётчик найденных задач.</li>
+        <li>Удаление категории сохраняет все связанные задачи (<code>ON DELETE SET NULL</code>); удаление задачи каскадно удаляет подзадачи (<code>ON DELETE CASCADE</code>).</li>
       </ul>
     </td>
-    <td valign="top" width="50%">
-      <h3>Интерфейс, студийная графика и Motion</h3>
+    <td width="50%" valign="top">
+      <h3>Интерфейс и адаптивность</h3>
       <ul>
-        <li>Hero-сцена с интерактивным созвездием частиц на <code>&lt;canvas&gt;</code>, тематическими студийными фонами WebP (светлая и тёмная версии) и плавной глубиной при прокрутке.</li>
-        <li>Трёхэтапный <code>sticky scroll</code> сценарий на <code>requestAnimationFrame</code> с горизонтальными вкладками этапов и плавным демпфированием.</li>
-        <li>Интерактивный мини-планировщик прямо на стартовой странице: фильтрация по категориям, отметка задач и подзадач с мгновенным пересчётом прогресса.</li>
-        <li>Светлая и тёмная темы с мгновенным применением без мерцания (<code>FOUC-free</code>) и сохранением в <code>localStorage</code>.</li>
+        <li>Светлая и тёмная темы с синхронизацией между вкладками и подстраницами и плавным переходом через View Transitions API (при выключенном <code>prefers-reduced-motion</code>).</li>
+        <li>Трёхэтапный скролл-сценарий на стартовой странице с кнопкой переключения этапов, интерактивная песочница с двухшаговой подсказкой и фоновое созвездие частиц на <code>&lt;canvas&gt;</code>.</li>
+        <li>Плавные FLIP-переходы карточек списка задач при переключении статуса, сортировке и удалении.</li>
+        <li>Мобильный интерфейс с горизонтальной лентой категорий и раскрывающейся шторкой управления.</li>
       </ul>
     </td>
   </tr>
   <tr>
-    <td valign="top" width="50%">
-      <h3>Доступность WCAG 2.0 AA и PWA</h3>
+    <td width="50%" valign="top">
+      <h3>Доступность и PWA</h3>
       <ul>
-        <li>Контрастность видимых текстов, кнопок и бейджей ≥ <code>5.5:1</code> в обеих темах (критерий 1.4.3 — от 4.5:1).</li>
-        <li>Полная клавиатурная навигация: focus trap (<code>Tab</code>/<code>Shift+Tab</code>) в модалках, <code>Escape</code> с возвратом фокуса, сохранение фокуса при переключении чекбоксов, <code>/</code> для поиска и <code>N</code> для новой задачи.</li>
-        <li>Подход <code>mobile-first</code>, зоны нажатия ≥ <code>44×44 px</code>, нулевой горизонтальный скролл на <code>390px</code> и поддержка <code>prefers-reduced-motion</code>.</li>
-        <li>Манифест PWA (<code>manifest.webmanifest</code>) и Service Worker (<code>sw.js</code>) для кэширования оболочки и офлайн-доступа с учётом <code>Cache-Control</code>.</li>
+        <li>Клавиатурная навигация: <code>/</code> (поиск), <code>N</code> (новая задача, EN/RU), <code>Space</code> (чекбоксы), <code>Tab</code> / <code>Shift+Tab</code> и <code>Escape</code> в модальных окнах с возвратом фокуса.</li>
+        <li>Проверенный контраст основных текстов и кнопок планировщика ≥ 5.5:1 в обеих темах, зоны нажатия ≥ 44×44 px у ключевых элементов планировщика, поддержка <code>prefers-reduced-motion: reduce</code>.</li>
+        <li>Переключатель видимости пароля в формах входа и регистрации, диалог подтверждения удаления с фокусом по умолчанию на «Отмена».</li>
+        <li>PWA-манифест и Service Worker для кэширования статической оболочки без кэширования приватных ответов API.</li>
       </ul>
     </td>
-    <td valign="top" width="50%">
-      <h3>Безопасность и DevOps</h3>
+    <td width="50%" valign="top">
+      <h3>Бэкенд, безопасность и DevOps</h3>
       <ul>
-        <li>Аутентификация Bearer JWT (<code>HS256</code>, 24 ч) и хеширование паролей <code>bcrypt</code> (12 раундов) с проверкой ≤ 72 байт UTF-8.</li>
-        <li>Строгая изоляция записей по <code>user_id</code>, защита от SQL-инъекций (ORM) и XSS (вывод через <code>textContent</code>).</li>
-        <li>Изолированная Docker-сеть <code>app-net</code>, закрытый порт PostgreSQL 5432, запуск API от непривилегированного <code>appuser</code> и динамический DNS-резолвер в Nginx.</li>
-        <li>Автотесты <code>pytest</code> (SQLite + PostgreSQL 16), GitHub Actions CI и скрипты бэкапа <code>pg_dump</code>.</li>
+        <li>20 операций REST API на 13 маршрутах (FastAPI + SQLAlchemy 2 + Pydantic v2), спецификация OpenAPI 3.1.</li>
+        <li>Аутентификация Bearer JWT (HS256), хеширование паролей <code>bcrypt</code> (cost factor 12), санитизация ошибок валидации (пароль не возвращается в 422), защита от IDOR (404 на чужие ресурсы) и NUL-символов.</li>
+        <li>Контейнеризация через Docker Compose (PostgreSQL 16 + FastAPI от непривилегированного <code>appuser</code> + Nginx 1.27), привязка к <code>127.0.0.1</code> и проверки <code>healthcheck</code>.</li>
+        <li>Скрипты резервного копирования и восстановления <code>pg_dump</code> / <code>psql</code> (Bash и PowerShell) и автоматический CI в GitHub Actions.</li>
       </ul>
     </td>
   </tr>
@@ -102,79 +112,69 @@
 
 ---
 
-## 🖼 Галерея интерфейса
+## Обзор интерфейса
 
-> Изображения стартовой страницы и рабочей области автоматически подстраиваются под светлую или тёмную тему вашего профиля GitHub.
+### Стартовая страница (светлая и тёмная темы)
 
-### Стартовая страница-визитка
+<table>
+  <tr>
+    <td width="50%"><img src="assets/landing-light.png" alt="Стартовая страница — светлая тема" width="100%"></td>
+    <td width="50%"><img src="assets/landing-dark.png" alt="Стартовая страница — тёмная тема" width="100%"></td>
+  </tr>
+</table>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/landing-dark.png" />
-  <source media="(prefers-color-scheme: light)" srcset="assets/landing-light.png" />
-  <img src="assets/landing-light.png" alt="Стартовая страница Планировщика задач" width="100%" />
-</picture>
+### Рабочая область
 
-### Скролл-сценарий и интерактивная песочница задач
+<table>
+  <tr>
+    <td width="50%"><img src="assets/workspace-light.png" alt="Рабочая область — светлая тема" width="100%"></td>
+    <td width="50%"><img src="assets/workspace-dark.png" alt="Рабочая область — тёмная тема" width="100%"></td>
+  </tr>
+</table>
 
-<img src="assets/motion-showcase.png" alt="Трёхэтапный скролл-сценарий и интерактивный пример списка задач с подзадачами" width="100%" />
+### Скролл-сценарий и интерактивный пример
 
-### Рабочая область планировщика
+<p align="center">
+  <img src="assets/motion-showcase.png" alt="Скролл-сценарий и интерактивная песочница" width="100%">
+</p>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/workspace-dark.png" />
-  <source media="(prefers-color-scheme: light)" srcset="assets/workspace-light.png" />
-  <img src="assets/workspace-light.png" alt="Рабочая область Планировщика задач со статистикой, категориями и фильтрами" width="100%" />
-</picture>
+### Мобильная адаптация и документация REST API
 
-### Мобильная адаптация (390px, light & dark)
-
-<img src="assets/mobile-showcase.png" alt="Мобильная версия Планировщика задач: визитка, рабочая область и окно подзадач" width="100%" />
-
-<details>
-  <summary><strong>Показать интерактивную документацию Swagger UI (<code>/docs</code>)</strong></summary>
-  <br />
-  <img src="assets/swagger-api.png" alt="Автоматическая документация OpenAPI / Swagger UI" width="100%" />
-</details>
+<table>
+  <tr>
+    <td width="55%"><img src="assets/mobile-showcase.png" alt="Мобильная версия интерфейса" width="100%"></td>
+    <td width="45%"><img src="assets/swagger-api.png" alt="Swagger UI OpenAPI 3.1" width="100%"></td>
+  </tr>
+</table>
 
 ---
 
-## 🏛 Архитектура и база данных
+## Архитектура и база данных
 
-### Схема развёртывания (Docker Compose)
-
-Все три контейнера работают в изолированной внутренней сети `app-net`. Порт PostgreSQL (`5432`) и порт FastAPI (`8000`) не публикуются на хост — весь внешний трафик проходит через единую точку входа Nginx (`:8080`), что исключает проблемы CORS и позволяет динамически переразрешать IP бэкенда через Docker DNS (`127.0.0.11`).
+### Схема развёртывания Docker Compose
 
 ```mermaid
 flowchart LR
-    Client["Браузер / PWA"]
-
-    subgraph Net["Docker-сеть app-net"]
-        Nginx["Nginx 1.27<br/>:8080 → :80<br/>Статика · Proxy"]
-        Backend["FastAPI<br/>:8000 · appuser<br/>JWT · ORM"]
-        DB[("PostgreSQL 16<br/>:5432 · pgdata")]
-        Nginx -->|"Proxy /api, /docs<br/>DNS 127.0.0.11"| Backend
-        Backend -->|"psycopg v3"| DB
-    end
-
-    Client <-->|"HTTP :8080"| Nginx
+    U["Браузер пользователя"] -->|HTTP :8080 (127.0.0.1)| N["Nginx 1.27\nСтатика + /api/ + /docs"]
+    N -->|/api/*, /docs, /openapi.json| B["FastAPI (Python 3.12)\nREST API + JWT + SQLAlchemy 2"]
+    B -->|TCP :5432 (app-net)| D[("PostgreSQL 16\nТом pgdata")]
+    S["scripts/backup_db.* / restore_db.ps1"] -.->|pg_dump / psql| D
 ```
 
-Порядок запуска гарантируется цепочкой `HEALTHCHECK` и `depends_on: condition: service_healthy`:
-`db (pg_isready)` → `backend (GET /api/health)` → `frontend (wget http://127.0.0.1/)`.
+Порты PostgreSQL (`5432`) и FastAPI (`8000`) закрыты от внешней сети и доступны только внутри мостовой сети `app-net`. Во внешнюю среду (на `127.0.0.1:8080`) открыт только контейнер Nginx.
 
-### Реляционная схема базы данных (3НФ)
+### ER-диаграмма базы данных
 
-Схема приведена к третьей нормальной форме и включает 4 таблицы. Удаление категории безопасно сохраняет задачи пользователя (`ON DELETE SET NULL`), а удаление задачи автоматически очищает зависимые подзадачи (`ON DELETE CASCADE`).
+Схема включает 4 связанные таблицы с внешними ключами и ограничениями целостности (флаг `is_completed` синхронизирован со `status` для быстрой фильтрации и агрегации):
 
 ```mermaid
 erDiagram
-    direction LR
-    USERS ||--o{ CATEGORIES : "CASCADE"
-    USERS ||--o{ TASKS : "CASCADE"
-    CATEGORIES |o--o{ TASKS : "SET NULL"
-    TASKS ||--o{ SUBTASKS : "CASCADE"
+    users ||--o{ categories : "владеет"
+    users ||--o{ tasks : "создаёт"
+    categories |o--o{ tasks : "классифицирует (SET NULL)"
+    tasks ||--o{ subtasks : "содержит (CASCADE)"
 
-    USERS {
+    users {
         int id PK
         varchar(50) username UK
         varchar(120) email UK
@@ -182,31 +182,31 @@ erDiagram
         timestamptz created_at
     }
 
-    CATEGORIES {
+    categories {
         int id PK
-        int user_id FK
-        varchar(60) name "UQ(user,name)"
-        varchar(7) color
+        int user_id FK "ON DELETE CASCADE"
+        varchar(60) name "UNIQUE(user_id, name)"
+        varchar(7) color "#RRGGBB"
         timestamptz created_at
     }
 
-    TASKS {
+    tasks {
         int id PK
-        int user_id FK
-        int category_id FK "NULLABLE"
+        int user_id FK "ON DELETE CASCADE"
+        int category_id FK "NULL, ON DELETE SET NULL"
         varchar(200) title
         text description
-        varchar(16) priority "low|med|high"
-        varchar(16) status "todo|in_prog|done"
-        boolean is_completed
+        varchar(16) priority "low | medium | high"
+        varchar(16) status "todo | in_progress | done"
+        boolean is_completed "синхронизировано со status"
         date due_date
         timestamptz created_at
         timestamptz updated_at
     }
 
-    SUBTASKS {
+    subtasks {
         int id PK
-        int task_id FK
+        int task_id FK "ON DELETE CASCADE"
         varchar(200) title
         boolean is_completed
         timestamptz created_at
@@ -215,201 +215,86 @@ erDiagram
 
 ---
 
-## 🛠 Технологический стек
+## Стек технологий
 
 | Слой | Технологии |
 |---|---|
-| **Backend** | Python 3.12, FastAPI 0.115, Uvicorn, SQLAlchemy 2, Pydantic v2, PyJWT, bcrypt, psycopg v3 |
-| **СУБД** | PostgreSQL 16 (`postgres:16-alpine`), SQLite in-memory (модульные тесты) |
-| **Frontend** | HTML5 (семантические теги, WAI-ARIA), CSS3 (БЭМ, Flexbox, Grid, custom properties), Vanilla JS (ES6+, Fetch API, `rAF`), PWA (`manifest.webmanifest`, `sw.js`) |
-| **Инфраструктура и QA** | Docker, Docker Compose, Nginx 1.27 Alpine, pytest, HTTPX TestClient, GitHub Actions CI, GitHub Pages, `pg_dump` |
+| **Backend** | Python 3.12, FastAPI 0.115, Uvicorn, SQLAlchemy 2.0, Pydantic v2, PyJWT, bcrypt, psycopg 3 |
+| **База данных** | PostgreSQL 16 Alpine (production/Docker), SQLite (быстрые модульные тесты) |
+| **Frontend** | HTML5 (семантика, WAI-ARIA), CSS3 (БЭМ, Grid/Flexbox, переменные тем), ES6+ Fetch API, Service Worker (PWA), без сторонних JS-фреймворков в планировщике |
+| **Инфраструктура** | Docker Compose, Nginx 1.27, GitHub Actions CI, GitHub Pages, `pg_dump` / `psql` |
+| **Тестирование** | `pytest`, `httpx` (`TestClient`), прогон на SQLite и PostgreSQL 16 + smoke-тест Docker Compose |
 
 ---
 
-## 📂 Структура репозитория
+## Структура репозитория
 
 ```text
 task-planner/
-├── .github/
-│   ├── workflows/ci.yml        # GitHub Actions: pytest (SQLite + PostgreSQL 16), Compose & docs sync
-│   ├── ISSUE_TEMPLATE/         # Шаблоны баг-репорта и предложений
-│   └── PULL_REQUEST_TEMPLATE.md
-├── assets/                     # Визуальные превью и скриншоты для README
-├── backend/                    # REST API (FastAPI + SQLAlchemy 2 + Pydantic v2)
+├── backend/
 │   ├── app/
-│   │   ├── auth.py             # bcrypt (12 раундов) и Bearer JWT (HS256)
-│   │   ├── config.py           # Настройки pydantic-settings из .env
-│   │   ├── database.py         # Синхронный движок SQLAlchemy и сессии
-│   │   ├── main.py             # 20 операций REST API (13 маршрутов), SQL-агрегация и OpenAPI 3.1
-│   │   ├── models.py           # ORM-модели: users, categories, tasks, subtasks
-│   │   └── schemas.py          # Схемы валидации, описания OpenAPI, HealthOut, ErrorOut и is_overdue
-│   ├── tests/test_api.py       # Интеграционные и контрактные тесты pytest (9 сценариев)
-│   ├── Dockerfile              # python:3.12-slim, запуск от non-root appuser
+│   │   ├── main.py             # 20 операций REST API, OpenAPI 3.1, валидация и обработчики
+│   │   ├── models.py           # ORM-модели SQLAlchemy 2 (User, Category, Task, Subtask)
+│   │   ├── schemas.py          # Pydantic v2 схемы и валидация данных
+│   │   ├── auth.py             # bcrypt (cost factor 12) + Bearer JWT (HS256)
+│   │   ├── database.py         # Движок SQLAlchemy и сессии БД
+│   │   └── config.py           # Настройки окружения и безопасная сборка URL БД
+│   ├── tests/test_api.py       # Интеграционные и граничные автотесты pytest
+│   ├── Dockerfile              # python:3.12-slim, непривилегированный appuser, healthcheck
+│   ├── .dockerignore           # Исключение локальных кэшей и .env из контекста сборки
 │   └── requirements.txt
-├── frontend/                   # Веб-интерфейс и обратный прокси Nginx
-│   ├── about/index.html        # Страница-визитка разработчика (/about/)
-│   ├── api-docs/               # Статическая документация REST API (/api-docs/)
-│   │   ├── index.html          # Обзор 20 операций в 5 тегах и ссылки на Swagger UI
-│   │   ├── swagger.html        # Интерактивный Swagger UI на базе ./openapi.json
-│   │   └── openapi.json        # Актуальная схема OpenAPI 3.1.0 (версия 1.1.1)
-│   ├── css/styles.css          # Дизайн-система Alpine Clarity, светлая/тёмная темы, mobile-first
-│   ├── js/api.js               # HTTP-клиент REST API (Fetch API + Bearer JWT)
-│   ├── js/motion.js            # Созвездие частиц (Canvas), скролл-сценарий (rAF), песочница, bento-клавиши и темы
-│   ├── js/app.js               # Контроллер авторизации, задач, категорий (полный CRUD), подзадач и модалок
-│   ├── icons/                  # SVG-логотип, PWA-иконки (192/512) и Open Graph превью
-│   ├── images/                 # Студийные растровые фоны WebP (светлая/тёмная hero-сцена и блок входа)
-│   ├── index.html
-│   ├── manifest.webmanifest
-│   ├── sw.js                   # Service Worker (кэш v17 и офлайн-fallback для /, /about/ и /api-docs/)
-│   ├── nginx.conf              # Gzip, security headers, динамический DNS-прокси на backend:8000
-│   └── Dockerfile              # nginx:1.27-alpine
-├── docs/                       # Автономная сборка для GitHub Pages (/about/, /api-docs/ и localStorage-адаптер)
-├── scripts/                    # Скрипты резервного копирования и восстановления PostgreSQL (pg_dump/psql)
-│   ├── backup_db.sh
-│   ├── backup_db.ps1
-│   └── restore_db.ps1
-├── docker-compose.yml          # Оркестрация db + backend + frontend с healthcheck и томом pgdata
+├── frontend/                   # Клиент для Docker + Nginx
+│   ├── index.html              # Стартовая страница и рабочая область
+│   ├── about/index.html        # Страница о разработчике (/about/)
+│   ├── api-docs/               # Обзор REST API, openapi.json и статический Swagger UI
+│   ├── css/styles.css          # Стили светлой и тёмной тем, mobile-first, БЭМ
+│   ├── js/theme.js             # Единая синхронизация тем и View Transitions
+│   ├── js/api.js               # REST-клиент Fetch API (JWT, timeout, no-store)
+│   ├── js/motion.js            # Скролл-сценарий, созвездие частиц и песочница
+│   ├── js/app.js               # Контроллер рабочей области, FLIP-переходы, модальные окна
+│   ├── sw.js                   # Service Worker (PWA)
+│   ├── manifest.webmanifest    # PWA-манифест
+│   ├── icons/ & images/        # Иконки PWA, OG-превью и растровые фоны WebP
+│   ├── nginx.conf              # Обратный прокси (/api/, /docs, /openapi.json)
+│   └── Dockerfile              # nginx:1.27-alpine + healthcheck
+├── docs/                       # Публикация на GitHub Pages (с локальным адаптером docs/js/api.js)
+├── scripts/
+│   ├── backup_db.sh            # Резервное копирование PostgreSQL (Linux/macOS/Git Bash)
+│   ├── backup_db.ps1           # Потоковое резервное копирование PostgreSQL (PowerShell)
+│   └── restore_db.ps1          # Восстановление PostgreSQL из SQL-дампа (PowerShell)
+├── assets/                     # Актуальные скриншоты для README
+├── docker-compose.yml          # Оркестрация db + backend + frontend
 ├── .env.example                # Шаблон переменных окружения
-├── CHANGELOG.md                # Журнал изменений по релизам
-└── LICENSE                     # Лицензия MIT
+└── .github/workflows/ci.yml    # CI: SQLite + PostgreSQL 16 + Docker smoke + сверка статики
 ```
 
 ---
 
-## 🚀 Быстрый запуск
+## Запуск в Docker
 
-Требуются установленные **Docker Engine** и **Docker Compose**. Конфигурация считывается из `.env` (шаблон — [`.env.example`](.env.example)).
+Требуется установленный **Docker Desktop** (или Docker Engine + Compose v2).
 
 ```bash
 git clone https://github.com/APELSINKos/task-planner.git
 cd task-planner
-cp .env.example .env
 docker compose up --build -d
+```
+
+При необходимости настройки параметров скопируйте `.env.example` в `.env` (пароль по умолчанию в `.env.example` совпадает с настройками `docker-compose.yml`, а URL подключения собирается программно через `SQLAlchemy URL.create`, поэтому спецсимволы в пароле обрабатываются корректно). Перед развёртыванием вне `localhost` задайте случайный `JWT_SECRET` длиной от 32 символов и установите `ENVIRONMENT=production`.
+
+Проверка готовности контейнеров:
+
+```bash
 docker compose ps
+curl http://localhost:8080/api/health
 ```
 
-### Точки входа после запуска
-
-| Сервис | Адрес | Назначение |
-|---|---|---|
-| Веб-приложение | `http://localhost:8080` | Стартовая страница и рабочая область планировщика |
-| О разработчике | `http://localhost:8080/about/` | Визитка разработчика, стек, архитектура и этапы проекта |
-| Документация API | `http://localhost:8080/api-docs/` | Обзор 20 операций по 5 тегам, `openapi.json` и Swagger UI (`/api-docs/swagger.html`) |
-| Swagger UI (сервер) | `http://localhost:8080/docs` | Интерактивная спецификация OpenAPI 3.1 (20 операций, `persistAuthorization`) |
-| Healthcheck | `http://localhost:8080/api/health` | Проверка API и PostgreSQL (`status`, `database`, `version`, `timestamp`) |
-
-Остановка сервисов (все профили и задачи сохраняются на диске в томе `pgdata` и восстанавливаются при повторном запуске; не используйте флаг `-v`, если не хотите очистить базу):
-
-```bash
-docker compose down
-```
-
-### Переменные окружения
-
-| Переменная | Значение по умолчанию | Назначение |
-|---|---|---|
-| `POSTGRES_DB` | `taskplanner` | Имя базы данных PostgreSQL |
-| `POSTGRES_USER` | `taskuser` | Пользователь СУБД |
-| `POSTGRES_PASSWORD` | `change_me_strong_password` | Пароль пользователя СУБД |
-| `DATABASE_URL` | `postgresql+psycopg://...@db:5432/taskplanner` | Строка подключения SQLAlchemy |
-| `JWT_SECRET` | `change_me_jwt_secret_key_at_least_32_chars` | Секретный ключ подписи JWT (`HS256`, от 32 символов) |
-| `JWT_EXPIRE_MINUTES` | `1440` | Время жизни токена в минутах (24 часа) |
-| `CORS_ORIGINS` | `http://localhost:8080,http://127.0.0.1:8080` | Разрешённые источники CORS |
-| `APP_PORT` | `8080` | Внешний порт контейнера Nginx |
-| `TZ` | `Europe/Moscow` | Часовой пояс бэкенда для расчёта сроков и просрочек (`is_overdue`) |
-
----
-
-## 📡 REST API
-
-Все защищённые маршруты принимают заголовок `Authorization: Bearer <access_token>`. При регистрации пользователя автоматически создаются 3 базовые категории (`Учёба`, `Работа`, `Личное`).
-
-| Группа | Метод | Эндпоинт | Доступ | Описание |
-|---|---|---|---|---|
-| **Система** | `GET` | `/api/health` | Публичный | Проверка состояния API и подключения к PostgreSQL |
-| **Аутентификация** | `POST` | `/api/auth/register` | Публичный | Регистрация пользователя, создание стартовых категорий, выдача JWT |
-| | `POST` | `/api/auth/login` | Публичный | Вход по логину или email и выдача JWT |
-| | `GET` | `/api/auth/me` | JWT | Профиль текущего авторизованного пользователя |
-| **Категории** | `GET` | `/api/categories` | JWT | Список категорий пользователя (сортировка по имени) |
-| | `POST` | `/api/categories` | JWT | Создание категории с HEX-цветом (проверка дублей через `casefold`) |
-| | `PUT` / `PATCH` | `/api/categories/{id}` | JWT | Полное или частичное обновление названия и цвета категории |
-| | `DELETE` | `/api/categories/{id}` | JWT | Удаление категории (`tasks.category_id` становится `NULL`) |
-| **Задачи** | `GET` | `/api/tasks` | JWT | Список задач (`completed`, `overdue`, `status`, `priority`, `category_id`, `search`, `sort`, `limit`, `offset`) |
-| | `GET` | `/api/tasks/stats` | JWT | Сводная SQL-статистика (`total`, `active`, `completed`, `overdue`, приоритеты) |
-| | `POST` | `/api/tasks` | JWT | Создание новой задачи |
-| | `GET` | `/api/tasks/{id}` | JWT | Детальная карточка задачи с категорией и подзадачами |
-| | `PUT` / `PATCH` | `/api/tasks/{id}` | JWT | Полное или частичное обновление полей задачи |
-| | `PATCH` | `/api/tasks/{id}/toggle` | JWT | Атомарное переключение статуса выполнения |
-| | `DELETE` | `/api/tasks/{id}` | JWT | Удаление задачи и её подзадач (`CASCADE`) |
-| **Подзадачи** | `POST` | `/api/tasks/{id}/subtasks` | JWT | Добавление подзадачи к выбранной задаче |
-| | `PATCH` | `/api/subtasks/{id}/toggle` | JWT | Переключение статуса выполнения подзадачи |
-| | `DELETE` | `/api/subtasks/{id}` | JWT | Удаление подзадачи |
-
-<details>
-  <summary><strong>Пример быстрого сценария через <code>curl</code></strong></summary>
-
-```bash
-# 1. Проверка готовности сервиса
-curl -s http://localhost:8080/api/health
-
-# 2. Регистрация и получение JWT
-TOKEN=$(curl -s -X POST http://localhost:8080/api/auth/register \
-  -H "Content-Type: application/json" \
-  -d '{"username":"demo_dev","email":"demo@example.com","password":"StrongPassword123"}' \
-  | python3 -c "import sys, json; print(json.load(sys.stdin)['access_token'])")
-
-# 3. Создание задачи
-curl -s -X POST http://localhost:8080/api/tasks \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"title":"Проверить развёртывание Docker Compose","priority":"high","due_date":"2027-01-15"}'
-
-# 4. Получение сводной статистики
-curl -s http://localhost:8080/api/tasks/stats \
-  -H "Authorization: Bearer $TOKEN"
-```
-
-</details>
-
----
-
-## ♿ Доступность (WCAG 2.0 AA) и горячие клавиши
-
-Интерфейс проверен в светлой и тёмной темах на экранах `390px`, `768px` и `1440px` (включая `prefers-reduced-motion: reduce`):
-
-| Клавиша | Контекст | Действие |
-|---|---|---|
-| `/` | Рабочая область | Фокус на строке поиска задач (работает в EN и RU раскладке) |
-| `N` | Рабочая область | Открытие формы создания новой задачи (работает в EN и RU раскладке) |
-| `Space` · `Enter` | Задачи, фильтры и песочница | Отметка выполнения задач/подзадач с сохранением фокуса и переключение фильтров |
-| `←` · `→` | Вкладки «Вход / Регистрация» | Переключение вкладок по паттерну WAI-ARIA `tablist` |
-| `Tab` / `Shift+Tab` | Модальные окна | Замкнутый фокус (focus trap) внутри открытого диалога |
-| `Escape` | Модальные окна | Закрытие диалога с возвратом фокуса на элемент-триггер |
-
----
-
-## 🧪 Тестирование, CI и резервное копирование
-
-### Автоматизированные тесты (`pytest`)
-
-Тестовый набор [`backend/tests/test_api.py`](backend/tests/test_api.py) проверяет healthcheck, регистрацию/вход/JWT, CRUD категорий, задач и подзадач, каскадное удаление и `SET NULL`, изоляцию данных между пользователями, ограничение `bcrypt` на 72 байта UTF-8, экранирование спецсимволов `%`/`_` в `ILIKE`, конфликты `IntegrityError` (`409`) и противоречивые статусы (`422`).
-
-```bash
-# Прогон в контейнере (SQLite in-memory)
-docker compose exec backend pytest -v
-
-# Прогон против реальной PostgreSQL 16 (на отдельной временной БД)
-docker compose exec db psql -U taskuser -d postgres -c "CREATE DATABASE taskplanner_test;"
-docker compose exec backend sh -c 'TEST_DATABASE_URL="${DATABASE_URL%/*}/taskplanner_test" pytest -v'
-docker compose exec db psql -U taskuser -d postgres -c "DROP DATABASE taskplanner_test;"
-```
-
-### Непрерывная интеграция (GitHub Actions)
-
-Workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) автоматически запускается при каждом `push` и `pull_request` в ветку `main`:
-1. Проверяет компиляцию модулей Python и прогоняет `pytest -v` (9 наборов тестов) на **SQLite** и реальном сервис-контейнере **PostgreSQL 16**.
-2. Валидирует `docker-compose.yml` и гарантирует побайтовую синхронность 17 статических файлов (включая `/about/` и `/api-docs/`) между `frontend/` и `docs/`.
-3. Собирает и запускает полный стек **Docker Compose**, проверяет `/api/health`, `/`, `/about/`, `/api-docs/`, `/api-docs/swagger.html`, `/api-docs/openapi.json`, паритет схемы со `/openapi.json`, `/docs` и создание бэкапа `pg_dump`.
+После запуска доступны:
+- **Веб-приложение:** `http://localhost:8080`
+- **О разработчике:** `http://localhost:8080/about/`
+- **Справочник API:** `http://localhost:8080/api-docs/`
+- **Живой Swagger UI:** `http://localhost:8080/docs`
+- **Схема OpenAPI 3.1:** `http://localhost:8080/openapi.json`
 
 ### Резервное копирование и восстановление PostgreSQL
 
@@ -419,32 +304,73 @@ Workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml) автомати
 
 # Windows PowerShell
 .\scripts\backup_db.ps1
-```
-
-Восстановление из SQL-дампа:
-
-```bash
-# Linux / macOS / Git Bash
-docker compose exec -T db psql -v ON_ERROR_STOP=1 --single-transaction -U taskuser -d taskplanner < backups/<имя_дампа>.sql
-```
-
-```powershell
-# Windows PowerShell (побайтовая передача без искажения кодировки)
 .\scripts\restore_db.ps1 -DumpPath .\backups\<имя_дампа>.sql
 ```
 
+Для смены пароля БД на уже существующем томе `pgdata` выполните `ALTER USER` внутри контейнера `db`, после чего обновите значение `POSTGRES_PASSWORD` в `.env` и перезапустите контейнеры (`docker compose up -d`).
+
 ---
 
-## 🗓 Этапы разработки
+## Основные маршруты REST API
 
-| Версия | Период | Основные результаты |
+Полное описание схем запросов и кодов ответов доступно в [статической документации](https://apelsinkos.github.io/task-planner/api-docs/), [Swagger UI](https://apelsinkos.github.io/task-planner/api-docs/swagger.html) и на `http://localhost:8080/docs`. Защищённые маршруты требуют заголовок `Authorization: Bearer <JWT>`.
+
+| Группа | Метод и путь | Назначение |
 |---|---|---|
-| Подготовка | 13 сентября – 11 октября | Инициализация репозитория, шаблоны GitHub, анализ предметной области, User Stories, MoSCoW и схема 3НФ |
-| [`v0.1.0`](../../tree/v0.1.0) | 12 октября – 13 ноября | Проектирование БД в 3НФ, FastAPI REST API, JWT + bcrypt, автотесты `pytest`, OpenAPI и Code-Review (PR #1) |
-| [`v0.2.0`](../../tree/v0.2.0) | 16 ноября – 20 ноября | Семантическая вёрстка HTML5/CSS3/БЭМ, Fetch API, PWA-манифест и демо на GitHub Pages (PR #2) |
-| [`v0.3.0`](../../tree/v0.3.0) | 21 ноября – 23 ноября | Финальная сборка Docker Compose, скрипты `pg_dump`, QA-усиление Nginx/API/фронтенда и базовый CI (PR #3, #4) |
-| [`v1.0.0`](../../tree/v1.0.0) | 24 ноября – 26 ноября | Дизайн-система Alpine Clarity, студийная графика WebP, 3-этапный скролл-сценарий, песочница задач, тёмная тема, аудит WCAG 2.0/PWA и расширенный CI (PR #5, #6) |
-| [`v1.1.0`](../../tree/v1.1.0) | 27 ноября – 8 декабря | Страница «О разработчике», статическая документация API на GitHub Pages (`api-docs/` и Swagger UI), созвездие частиц, обновление UI и расширенный CI |
-| [`v1.1.1`](../../tree/v1.1.1) | 8 декабря | Багфикс UI/навигации: центрированный длинный скролл-сценарий, ховеры bento-карточек, перенос URL в Swagger UI и раздельные переходы «На главную» / «К планировщику» |
+| **Система** | `GET /api/health` | Проверка подключения к БД (`SELECT 1`), версии (`1.2.0`) и UTC-времени |
+| **Аутентификация** | `POST /api/auth/register` | Регистрация (`bcrypt`), создание 3 стартовых категорий и выдача JWT |
+| | `POST /api/auth/login` | Вход по логину или email без учёта регистра (`lower()`) и выдача JWT |
+| | `GET /api/auth/me` | Профиль текущего авторизованного пользователя |
+| **Категории** | `GET /api/categories` | Список категорий текущего пользователя |
+| | `POST /api/categories` | Создание категории (`name`, HEX-цвет `#RRGGBB`) |
+| | `PUT / PATCH /api/categories/{category_id}` | Частичное или полное обновление названия и/или цвета категории |
+| | `DELETE /api/categories/{category_id}` | Удаление категории (`tasks.category_id → NULL`) |
+| **Задачи** | `GET /api/tasks/stats` | Сводная статистика (`total`, `active`, `completed`, `overdue`, приоритеты) |
+| | `GET /api/tasks` | Список задач (`completed`, `overdue`, `status`, `priority`, `category_id`, `search`, `sort`, `limit`, `offset`) |
+| | `POST /api/tasks` | Создание новой задачи |
+| | `GET /api/tasks/{task_id}` | Детальная карточка задачи с категорией и подзадачами |
+| | `PUT / PATCH /api/tasks/{task_id}` | Обновление полей задачи с синхронизацией `status` и `is_completed` |
+| | `PATCH /api/tasks/{task_id}/toggle` | Атомарное переключение выполнения (`done` ↔ `todo`) |
+| | `DELETE /api/tasks/{task_id}` | Удаление задачи и всех её подзадач (`ON DELETE CASCADE`) |
+| **Подзадачи** | `POST /api/tasks/{task_id}/subtasks` | Добавление подзадачи к задаче |
+| | `PATCH /api/subtasks/{subtask_id}/toggle` | Атомарное переключение статуса подзадачи |
+| | `DELETE /api/subtasks/{subtask_id}` | Удаление подзадачи |
 
-Полная история изменений ведётся в [`CHANGELOG.md`](CHANGELOG.md). Проект распространяется под лицензией [MIT](LICENSE).
+---
+
+## Тестирование
+
+В репозитории автоматизированы два уровня проверок (запускаются в [GitHub Actions CI](.github/workflows/ci.yml)):
+
+1. **Интеграционные и граничные тесты `pytest` (SQLite и PostgreSQL 16):** регистрация, вход с кириллицей, проверка JWT (просроченные, без `exp`, невалидный `sub`), CRUD категорий/задач/подзадач, каскадное удаление и `SET NULL`, изоляция данных между пользователями (IDOR → 404), экранирование `%` и `_` в поиске, отклонение NUL-символов (422), санитизация паролей в ошибках валидации, лимит `bcrypt` (72 байта UTF-8), проверка контракта OpenAPI 3.1.
+2. **Проверки сборки и синхронности статики:** валидация `docker-compose.yml`, побайтовая сверка 18 общих статических файлов между `frontend/` и `docs/`, живой smoke-тест Docker Compose (`/api/health`, `/about/`, `/api-docs/`, совпадение `/openapi.json` и `/api-docs/openapi.json`, резервное копирование `pg_dump`).
+
+Запуск тестов внутри работающего Docker-стека:
+
+```bash
+# 1. Быстрый прогон на SQLite (в памяти)
+docker compose exec backend pytest -v
+
+# 2. Полный прогон на отдельной временной базе PostgreSQL 16
+docker compose exec -T db psql -U taskuser -d postgres -c "CREATE DATABASE taskplanner_test;"
+docker compose exec -e ALLOW_TEST_DB_RESET=1 -e TEST_DATABASE_URL=postgresql+psycopg://taskuser:taskpass_change_me@db:5432/taskplanner_test backend pytest -v
+docker compose exec -T db psql -U taskuser -d postgres -c "DROP DATABASE IF EXISTS taskplanner_test;"
+```
+
+*(Если в локальном `.env` задан собственный `POSTGRES_PASSWORD`, подставьте его в `TEST_DATABASE_URL`.)*
+
+---
+
+## Этапы разработки
+
+| Версия | Основные изменения |
+|---|---|
+| [`v0.1.0`](../../tree/v0.1.0) | Схема БД PostgreSQL 16 (4 таблицы), FastAPI REST API, JWT + bcrypt, базовый набор автотестов `pytest` и OpenAPI |
+| [`v0.2.0`](../../tree/v0.2.0) | Семантическая вёрстка HTML5/CSS3/БЭМ, Fetch API, PWA-манифест, Service Worker и автономное демо на GitHub Pages |
+| [`v0.3.0`](../../tree/v0.3.0) | Сборка Docker Compose (PostgreSQL 16 + FastAPI + Nginx), скрипты `pg_dump`, обработка сетевых сбоев и GitHub Actions CI |
+| [`v1.0.0`](../../tree/v1.0.0) | Светлая и тёмная темы, скролл-сценарий, интерактивный пример, локальные профили в демо, проверки доступности и мобильная адаптация |
+| [`v1.1.0`](../../tree/v1.1.0) | Страница `/about/`, статический раздел `/api-docs/` + Swagger UI, фоновое созвездие частиц, редактирование категорий, `PATCH`-маршруты и `restore_db.ps1` |
+| [`v1.1.1`](../../tree/v1.1.1) | Центрирование длинного скролл-сценария, локальные подсветки карточек, исправление навигации подстраниц и переноса URL в Swagger UI |
+| [`v1.2.0`](../../tree/v1.2.0) | Усиление безопасности и конкурентности бэкенда (санитизация 422, защита от NUL-байтов, `URL.create`, `127.0.0.1`), защита от асинхронных гонок на клиенте, единая синхронизация тем, FLIP-переходы списка, индикатор демо-режима и счётчик поиска |
+
+Полная история изменений ведётся в [CHANGELOG.md](CHANGELOG.md). Проект распространяется под лицензией [MIT](LICENSE).

@@ -3,6 +3,7 @@
 from collections.abc import Generator
 
 from sqlalchemy import create_engine, event
+from sqlalchemy.engine import URL
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import settings
@@ -20,17 +21,18 @@ def configure_sqlite_connection(dbapi_conn, _connection_record=None) -> None:
     )
 
 
-def _build_engine(url: str):
-    connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
+def _build_engine(url: str | URL):
+    is_sqlite = url.drivername.startswith("sqlite") if isinstance(url, URL) else str(url).startswith("sqlite")
+    connect_args = {"check_same_thread": False} if is_sqlite else {}
     eng = create_engine(url, connect_args=connect_args, pool_pre_ping=True)
 
-    if url.startswith("sqlite"):
+    if is_sqlite:
         event.listen(eng, "connect", configure_sqlite_connection)
 
     return eng
 
 
-engine = _build_engine(settings.database_url)
+engine = _build_engine(settings.resolved_database_url)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 

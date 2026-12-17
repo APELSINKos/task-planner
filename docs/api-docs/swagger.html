@@ -17,18 +17,7 @@
     integrity="sha384-z/AtSaOHGn5MJ5auAHXUypohywlIWLBZo1jeGmhdpVIbCnFhxAH92cwdV41oyINc"
     crossorigin="anonymous"
   >
-  <script>
-    (function () {
-      try {
-        var saved = localStorage.getItem("task_planner_theme");
-        var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-        var theme = saved === "dark" || saved === "light" ? saved : (prefersDark ? "dark" : "light");
-        if (theme === "dark") {
-          document.documentElement.setAttribute("data-theme", "dark");
-        }
-      } catch (_e) {}
-    })();
-  </script>
+  <script src="../js/theme.js"></script>
   <link rel="stylesheet" href="../css/styles.css">
 </head>
 <body class="page">
@@ -97,7 +86,7 @@
             </a>
           </div>
           <p class="swagger-bar__note" id="swagger-mode-note">
-            Статическая спецификация OpenAPI 3.1 (<code>./openapi.json</code>). Выполнение запросов к PostgreSQL доступно на локальном сервере Docker (<code>http://localhost:8080/docs</code>).
+            Статическая спецификация OpenAPI 3.1 (<code>./openapi.json</code>, интерфейс Swagger UI загружается с CDN при наличии интернета). Выполнение запросов к PostgreSQL доступно на локальном сервере Docker (<code>http://localhost:8080/docs</code>).
           </p>
         </div>
 
@@ -133,41 +122,6 @@
   ></script>
   <script>
     (function () {
-      var THEME_KEY = "task_planner_theme";
-      var btn = document.getElementById("btn-theme-toggle");
-
-      function applyTheme(theme) {
-        if (theme === "dark") {
-          document.documentElement.setAttribute("data-theme", "dark");
-          if (btn) {
-            btn.setAttribute("aria-label", "Включить светлую тему");
-            btn.setAttribute("title", "Светлая тема");
-          }
-        } else {
-          document.documentElement.removeAttribute("data-theme");
-          if (btn) {
-            btn.setAttribute("aria-label", "Включить тёмную тему");
-            btn.setAttribute("title", "Тёмная тема");
-          }
-        }
-        var metaTheme = document.querySelector('meta[name="theme-color"]');
-        if (metaTheme) {
-          metaTheme.setAttribute("content", theme === "dark" ? "#0c100f" : "#0b6a55");
-        }
-      }
-
-      applyTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light");
-
-      if (btn) {
-        btn.addEventListener("click", function () {
-          var next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-          try {
-            localStorage.setItem(THEME_KEY, next);
-          } catch (_e) {}
-          applyTheme(next);
-        });
-      }
-
       var liveLink = document.getElementById("swagger-live-docs-link");
       var modeNote = document.getElementById("swagger-mode-note");
       var fallbackEl = document.getElementById("swagger-fallback");

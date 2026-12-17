@@ -24,19 +24,20 @@ import app.schemas as app_schemas
 @pytest.fixture()
 def client(monkeypatch: pytest.MonkeyPatch):
     test_db_url = os.getenv("TEST_DATABASE_URL")
-    if test_db_url:
-        parsed_url = make_url(test_db_url)
+    parsed_url = make_url(test_db_url) if test_db_url else None
+    is_memory_sqlite = (
+        parsed_url is None
+        or (parsed_url.drivername.startswith("sqlite") and (parsed_url.database or "") in ("", ":memory:"))
+    )
+    if test_db_url and not is_memory_sqlite:
         raw_db = parsed_url.database or ""
         db_leaf = os.path.basename(raw_db).lower()
-        is_memory_sqlite = parsed_url.drivername.startswith("sqlite") and raw_db in ("", ":memory:")
         is_explicit_test_db = (
             db_leaf in {"taskplanner_test", "test_taskplanner"}
             or db_leaf.endswith("_test")
             or db_leaf.startswith("test_")
         )
-        if not is_memory_sqlite and (
-            os.getenv("ALLOW_TEST_DB_RESET") != "1" or not is_explicit_test_db
-        ):
+        if os.getenv("ALLOW_TEST_DB_RESET") != "1" or not is_explicit_test_db:
             raise RuntimeError(
                 f"Refusing to run destructive test fixture against database {raw_db!r}. "
                 "Use an explicit *_test/test_* database name and set ALLOW_TEST_DB_RESET=1."
@@ -102,7 +103,7 @@ def test_healthcheck(client: TestClient):
     body = resp.json()
     assert body["status"] == "ok"
     assert body["database"] == "connected"
-    assert Settings.model_fields["app_version"].default == "1.1.1"
+    assert Settings.model_fields["app_version"].default == "1.2.0"
     assert body["version"] == settings.app_version
     assert datetime.fromisoformat(body["timestamp"].replace("Z", "+00:00"))
 
@@ -650,8 +651,8 @@ def test_openapi_schema_contract(client: TestClient):
     resp = client.get("/openapi.json")
     assert resp.status_code == 200
     spec = resp.json()
-    assert Settings.model_fields["app_version"].default == "1.1.1"
-    assert app_schemas.HealthOut.model_fields["version"].examples == ["1.1.1"]
+    assert Settings.model_fields["app_version"].default == "1.2.0"
+    assert app_schemas.HealthOut.model_fields["version"].examples == ["1.2.0"]
     assert spec["info"]["version"] == settings.app_version
     assert [tag["name"] for tag in spec["tags"]] == [
         "Система",
@@ -667,7 +668,8 @@ def test_openapi_schema_contract(client: TestClient):
         for ops in spec["paths"].values()
     )
     assert operation_count == 20
-    assert spec["components"]["schemas"]["HealthOut"]["properties"]["version"]["examples"] == ["1.1.1"]
+    assert spec["components"]["schemas"]["HealthOut"]["properties"]["version"]["examples"] == ["1.2.0"]
+    assert "Неверный логин или пароль" in spec["paths"]["/api/auth/login"]["post"]["responses"]["401"]["description"]
     assert "BearerAuth" in spec["components"]["securitySchemes"]
     assert "HealthOut" in spec["components"]["schemas"]
     assert "ErrorOut" in spec["components"]["schemas"]
@@ -696,3 +698,50 @@ def test_openapi_schema_contract(client: TestClient):
         prop = task_update_schema["properties"][field_name]
         assert "anyOf" not in prop
         assert prop.get("type") != "null"
+
+
+def test_nul_byte_rejection_password_sanitization_and_db_url(client: TestClient):
+    # Validation errors on auth must never echo back the rejected password
+    secret_pw = "MyRejectedSecretPassword!9876543210" + ("x" * 60)
+    bad_reg = client.post(
+        "/api/auth/register",
+        json={"username": "no_echo_user", "email": "noecho@example.com", "password": secret_pw},
+    )
+    assert bad_reg.status_code == 422
+    assert secret_pw not in bad_reg.text
+    for item in bad_reg.json()["detail"]:
+        assert "input" not in item
+
+    headers = _register_and_headers(client, "nul_user", "nul@example.com")
+
+    # NUL bytes in persisted fields or search must return 422 (never PostgreSQL 500)
+    assert client.post("/api/categories", headers=headers, json={"name": "Bad\x00Cat"}).status_code == 422
+    assert client.post("/api/tasks", headers=headers, json={"title": "Bad\x00Task"}).status_code == 422
+    assert (
+        client.post(
+            "/api/tasks",
+            headers=headers,
+            json={"title": "Valid", "description": "Desc\x00Bad"},
+        ).status_code
+        == 422
+    )
+    task_id = client.post("/api/tasks", headers=headers, json={"title": "Clean task"}).json()["id"]
+    assert (
+        client.post(f"/api/tasks/{task_id}/subtasks", headers=headers, json={"title": "Sub\x00Bad"}).status_code
+        == 422
+    )
+    assert client.get("/api/tasks", headers=headers, params={"search": "abc\x00def"}).status_code == 422
+
+    # URL.create safely handles special characters in POSTGRES_PASSWORD
+    cfg = Settings(
+        database_url=None,
+        postgres_host="db",
+        postgres_port=5432,
+        postgres_user="taskuser",
+        postgres_password="p@ss#word/123?%",
+        postgres_db="taskplanner",
+    )
+    url = cfg.resolved_database_url
+    assert url.password == "p@ss#word/123?%"
+    assert url.host == "db"
+    assert url.database == "taskplanner"

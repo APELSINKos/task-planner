@@ -27,19 +27,35 @@ $outName = "${dbName}_${timestamp}_${PID}.sql"
 $outFile = Join-Path (Resolve-Path -LiteralPath "backups").Path $outName
 $tmpFile = "${outFile}.tmp"
 
-$prevEncoding = [Console]::OutputEncoding
-[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$psi = [System.Diagnostics.ProcessStartInfo]::new()
+$psi.FileName = "docker"
+$psi.Arguments = "compose exec -T db pg_dump --clean --if-exists -U `"$dbUser`" -d `"$dbName`""
+$psi.WorkingDirectory = (Get-Location).Path
+$psi.UseShellExecute = $false
+$psi.RedirectStandardOutput = $true
+$psi.RedirectStandardError = $true
+
+$proc = [System.Diagnostics.Process]::Start($psi)
 try {
-    $dumpLines = & docker compose exec -T db pg_dump --clean --if-exists -U $dbUser -d $dbName
-    if ($LASTEXITCODE -ne 0) {
-        throw "pg_dump failed with exit code $LASTEXITCODE"
+    # Stream raw UTF-8 dump bytes directly to disk while draining stderr asynchronously
+    $stderrTask = $proc.StandardError.ReadToEndAsync()
+    $outStream = [System.IO.File]::Create($tmpFile)
+    try {
+        $proc.StandardOutput.BaseStream.CopyTo($outStream)
+        $outStream.Flush()
+    } finally {
+        $outStream.Dispose()
     }
-    $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
-    [System.IO.File]::WriteAllText($tmpFile, ($dumpLines -join "`n") + "`n", $utf8NoBom)
+
+    $proc.WaitForExit()
+    $stderr = $stderrTask.GetAwaiter().GetResult()
+    if ($proc.ExitCode -ne 0) {
+        throw "pg_dump failed (exit $($proc.ExitCode)): $stderr"
+    }
     Move-Item -LiteralPath $tmpFile -Destination $outFile -Force
 } finally {
     if (Test-Path -LiteralPath $tmpFile) { Remove-Item -LiteralPath $tmpFile -Force -ErrorAction SilentlyContinue }
-    [Console]::OutputEncoding = $prevEncoding
+    $proc.Dispose()
 }
 
 Write-Output "Backup saved to backups/$outName"

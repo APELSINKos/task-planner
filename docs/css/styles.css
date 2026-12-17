@@ -1,11 +1,10 @@
 /*
- * Task Planner — Alpine Clarity Design System
- * Mobile-first CSS3, BEM methodology, WCAG 2.0 AA+, Light & Dark themes,
- * concentric surface geometry, bespoke studio visuals, and scoped motion primitives.
+ * Task Planner Stylesheet
+ * Mobile-first CSS3, BEM methodology, WCAG contrast & focus controls, Light & Dark themes.
  */
 
 :root {
-  /* Light palette: sunlit mineral stone, matte porcelain surfaces, deep alpine spruce */
+  /* Light theme palette */
   --bg: #f5f7f6;
   --surface: #ffffff;
   --surface-2: #edf2ef;
@@ -613,6 +612,148 @@ code {
   height: 8px;
   border-radius: 50%;
   background: var(--ok);
+  flex-shrink: 0;
+}
+
+.toast--error .toast__dot {
+  background: var(--danger);
+}
+
+/* Smooth theme cross-fade via View Transitions API */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 210ms;
+  animation-timing-function: ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 1ms;
+  }
+}
+
+/* Password visibility toggle */
+.password-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.form__input.password-field__input {
+  padding-right: 3rem;
+}
+
+.password-field__toggle {
+  position: absolute;
+  right: 0.2rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.password-field__toggle:hover {
+  color: var(--text);
+  background: var(--surface-2);
+}
+
+.password-field__toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.password-field__toggle .pw-icon--hide {
+  display: none;
+}
+
+.password-field__toggle[aria-pressed="true"] .pw-icon--show {
+  display: none;
+}
+
+.password-field__toggle[aria-pressed="true"] .pw-icon--hide {
+  display: block;
+}
+
+/* Sandbox 2-step micro-guide */
+.sandbox-guide {
+  margin: 0 0 0.85rem;
+  padding: 0.55rem 0.78rem;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  line-height: 1.45;
+}
+
+.sandbox-guide[data-step="2"] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.sandbox-guide[data-step="done"] {
+  border-color: var(--ok-border, var(--accent));
+  background: var(--ok-soft);
+  color: var(--text);
+}
+
+/* Persistent GitHub Pages demo banner inside workspace */
+.ws-demo-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.65rem;
+  padding: 0.5rem 1rem;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+@media (min-width: 640px) {
+  .ws-demo-banner {
+    padding: 0.62rem 1.65rem;
+    font-size: 0.84rem;
+  }
+}
+
+.ws-demo-banner__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.52rem;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+
+.ws-demo-banner__text {
+  margin: 0;
+  flex: 1 1 220px;
+  line-height: 1.45;
+}
+
+.ws-demo-banner__link {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
   flex-shrink: 0;
 }
 
@@ -2691,7 +2832,15 @@ code {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
-  min-width: 165px;
+  min-width: 0;
+  flex: 1 1 150px;
+}
+
+@media (min-width: 640px) {
+  .ws-progress-pill {
+    flex: 0 1 auto;
+    min-width: 165px;
+  }
 }
 
 .ws-header__summary {
@@ -3005,9 +3154,44 @@ code {
 
 .ws-toolbar__search-input {
   padding-left: 2.55rem;
-  padding-right: 2.3rem;
+  padding-right: 2.65rem;
   background-color: var(--surface-2);
   border-color: transparent;
+}
+
+.ws-toolbar__search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.ws-toolbar__clear {
+  position: absolute;
+  right: 0.25rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ws-toolbar__clear:hover {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+
+.ws-toolbar__clear:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .ws-toolbar__search-input:focus {
@@ -3080,12 +3264,29 @@ code {
   }
 }
 
+.ws-list-head__left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.65rem;
+  min-width: 0;
+}
+
 .ws-list-head__title {
   margin: 0;
+  min-width: 0;
   font-family: var(--font-display);
   font-size: 0.95rem;
   font-weight: 700;
   color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.ws-list-head__count {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .ws-list-head__reset {
@@ -3240,7 +3441,8 @@ code {
   background: var(--ok);
 }
 
-.task-row:hover {
+.task-row:hover,
+.task-row:focus-within {
   border-color: var(--border-strong);
   box-shadow: var(--shadow-xs);
 }
@@ -3348,6 +3550,7 @@ code {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+  max-width: 100%;
   padding: 0.18rem 0.58rem;
   border-radius: var(--radius-pill);
   font-size: 0.76rem;
@@ -3357,6 +3560,7 @@ code {
   color: var(--text-secondary);
   border: 1px solid var(--border);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .chip--prio-high {
@@ -3568,12 +3772,19 @@ code {
   }
 }
 
+@media (max-width: 359px) {
+  .modal__footer--sticky {
+    grid-template-columns: 1fr;
+  }
+}
+
 .confirm-text {
   margin: 0;
   font-size: 0.95rem;
   line-height: 1.6;
   color: var(--text-secondary);
   text-wrap: pretty;
+  overflow-wrap: anywhere;
 }
 
 /* Detail modal & subtasks */
