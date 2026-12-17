@@ -1,12 +1,15 @@
 services:
   db:
     image: postgres:16-alpine
-    container_name: task-planner-db
     restart: unless-stopped
+    mem_limit: 512m
+    cpus: "1.0"
+    pids_limit: 128
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-taskplanner}
       POSTGRES_USER: ${POSTGRES_USER:-taskuser}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-taskpass_change_me}
+      TZ: ${TZ:-Europe/Moscow}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -21,8 +24,10 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: task-planner-backend
     restart: unless-stopped
+    mem_limit: 512m
+    cpus: "1.0"
+    pids_limit: 128
     environment:
       ENVIRONMENT: ${ENVIRONMENT:-development}
       DATABASE_URL: ${DATABASE_URL:-}
@@ -33,6 +38,7 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-taskplanner}
       JWT_SECRET: ${JWT_SECRET:-dev-secret-change-in-production-32bytes}
       JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-1440}
+      AUTH_RATE_LIMIT_PER_MINUTE: ${AUTH_RATE_LIMIT_PER_MINUTE:-20}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
       TZ: ${TZ:-Europe/Moscow}
     depends_on:
@@ -45,10 +51,12 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    container_name: task-planner-frontend
     restart: unless-stopped
+    mem_limit: 256m
+    cpus: "0.5"
+    pids_limit: 64
     ports:
-      - "127.0.0.1:${APP_PORT:-8080}:80"
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
     depends_on:
       backend:
         condition: service_healthy

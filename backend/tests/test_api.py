@@ -55,6 +55,7 @@ def client(monkeypatch: pytest.MonkeyPatch):
 
     TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     monkeypatch.setattr(app_main, "engine", engine)
+    app_main._reset_rate_limiter()
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
 
@@ -72,6 +73,7 @@ def client(monkeypatch: pytest.MonkeyPatch):
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+    app_main._reset_rate_limiter()
     Base.metadata.drop_all(bind=engine)
     engine.dispose()
 
@@ -103,7 +105,7 @@ def test_healthcheck(client: TestClient):
     body = resp.json()
     assert body["status"] == "ok"
     assert body["database"] == "connected"
-    assert Settings.model_fields["app_version"].default == "1.2.0"
+    assert Settings.model_fields["app_version"].default == "1.2.1"
     assert body["version"] == settings.app_version
     assert datetime.fromisoformat(body["timestamp"].replace("Z", "+00:00"))
 
@@ -292,7 +294,7 @@ def test_categories_crud_and_defaults(client: TestClient):
     assert client.patch(f"/api/categories/{cat_id}", headers=headers, json={"name": None}).status_code == 422
     assert client.patch(f"/api/categories/{cat_id}", headers=headers, json={"color": None}).status_code == 422
 
-    # Delete category keeps attached task with category_id=None
+    # Delete category keeps attached task with category_id=None without bumping updated_at
     task_resp = client.post(
         "/api/tasks",
         headers=headers,
@@ -300,6 +302,7 @@ def test_categories_crud_and_defaults(client: TestClient):
     )
     assert task_resp.status_code == 201
     task_id = task_resp.json()["id"]
+    updated_at_before = task_resp.json()["updated_at"]
 
     del_resp = client.delete(f"/api/categories/{cat_id}", headers=headers)
     assert del_resp.status_code == 204
@@ -307,6 +310,7 @@ def test_categories_crud_and_defaults(client: TestClient):
     task_after = client.get(f"/api/tasks/{task_id}", headers=headers)
     assert task_after.status_code == 200
     assert task_after.json()["category_id"] is None
+    assert task_after.json()["updated_at"] == updated_at_before
 
 
 def test_tasks_crud_toggle_filters_and_stats(client: TestClient, monkeypatch: pytest.MonkeyPatch):
@@ -565,7 +569,7 @@ def test_edge_cases_password_bytes_search_escaping_and_status_conflict(client: T
 
     # Contradictory status and is_completed must fail with 422
     task_id = matched.json()[0]["id"]
-    conflict = client.put(
+    conflict = client.patch(
         f"/api/tasks/{task_id}",
         headers=headers,
         json={"status": "done", "is_completed": False},
@@ -629,7 +633,7 @@ def test_category_rename_conflict_task_null_clear_and_long_login(
 
     fixed_today = _pin_today(monkeypatch, date(2026, 11, 26))
 
-    # Clearing nullable fields category_id and due_date via PUT -> null persisted
+    # Clearing nullable fields category_id and due_date via PATCH -> null persisted
     created = client.post(
         "/api/tasks",
         headers=headers,
@@ -637,7 +641,7 @@ def test_category_rename_conflict_task_null_clear_and_long_login(
     ).json()
     assert created["is_overdue"] is False
     assert client.get("/api/tasks/stats", headers=headers).json()["overdue"] == 0
-    cleared = client.put(
+    cleared = client.patch(
         f"/api/tasks/{created['id']}",
         headers=headers,
         json={"category_id": None, "due_date": None},
@@ -646,13 +650,17 @@ def test_category_rename_conflict_task_null_clear_and_long_login(
     assert cleared.json()["category_id"] is None
     assert cleared.json()["due_date"] is None
 
+    # Full PUT requires required fields (empty body -> 422)
+    assert client.put(f"/api/tasks/{created['id']}", headers=headers, json={}).status_code == 422
+    assert client.put(f"/api/categories/{c1_id}", headers=headers, json={}).status_code == 422
+
 
 def test_openapi_schema_contract(client: TestClient):
     resp = client.get("/openapi.json")
     assert resp.status_code == 200
     spec = resp.json()
-    assert Settings.model_fields["app_version"].default == "1.2.0"
-    assert app_schemas.HealthOut.model_fields["version"].examples == ["1.2.0"]
+    assert Settings.model_fields["app_version"].default == "1.2.1"
+    assert app_schemas.HealthOut.model_fields["version"].examples == ["1.2.1"]
     assert spec["info"]["version"] == settings.app_version
     assert [tag["name"] for tag in spec["tags"]] == [
         "Система",
@@ -661,15 +669,19 @@ def test_openapi_schema_contract(client: TestClient):
         "Задачи",
         "Подзадачи",
     ]
-    assert len(spec["paths"]) == 13
+    assert len(spec["paths"]) == 14
     http_methods = {"get", "post", "put", "patch", "delete"}
     operation_count = sum(
         sum(1 for method in ops if method.lower() in http_methods)
         for ops in spec["paths"].values()
     )
-    assert operation_count == 20
-    assert spec["components"]["schemas"]["HealthOut"]["properties"]["version"]["examples"] == ["1.2.0"]
+    assert operation_count == 21
+    assert spec["components"]["schemas"]["HealthOut"]["properties"]["version"]["examples"] == ["1.2.1"]
     assert "Неверный логин или пароль" in spec["paths"]["/api/auth/login"]["post"]["responses"]["401"]["description"]
+    assert "post" in spec["paths"]["/api/auth/logout"]
+    assert "409" in spec["paths"]["/api/auth/register"]["post"]["responses"]
+    assert "email" in spec["paths"]["/api/auth/register"]["post"]["responses"]["409"]["description"]
+    assert "Категория" in spec["paths"]["/api/categories"]["post"]["responses"]["409"]["description"]
     assert "BearerAuth" in spec["components"]["securitySchemes"]
     assert "HealthOut" in spec["components"]["schemas"]
     assert "ErrorOut" in spec["components"]["schemas"]
@@ -679,7 +691,18 @@ def test_openapi_schema_contract(client: TestClient):
 
     tasks_get = spec["paths"]["/api/tasks"]["get"]
     param_names = {p["name"] for p in tasks_get["parameters"]}
-    assert {"completed", "overdue", "status", "priority", "category_id", "search", "sort", "limit", "offset"} <= param_names
+    assert {
+        "completed",
+        "overdue",
+        "status",
+        "priority",
+        "category_id",
+        "search",
+        "sort",
+        "today",
+        "limit",
+        "offset",
+    } <= param_names
 
     assert "patch" in spec["paths"]["/api/tasks/{task_id}"]
     assert "patch" in spec["paths"]["/api/categories/{category_id}"]
@@ -730,7 +753,9 @@ def test_nul_byte_rejection_password_sanitization_and_db_url(client: TestClient)
         client.post(f"/api/tasks/{task_id}/subtasks", headers=headers, json={"title": "Sub\x00Bad"}).status_code
         == 422
     )
-    assert client.get("/api/tasks", headers=headers, params={"search": "abc\x00def"}).status_code == 422
+    nul_search = client.get("/api/tasks", headers=headers, params={"search": "abc\x00def"})
+    assert nul_search.status_code == 422
+    assert isinstance(nul_search.json()["detail"], list)
 
     # URL.create safely handles special characters in POSTGRES_PASSWORD
     cfg = Settings(
@@ -745,3 +770,188 @@ def test_nul_byte_rejection_password_sanitization_and_db_url(client: TestClient)
     assert url.password == "p@ss#word/123?%"
     assert url.host == "db"
     assert url.database == "taskplanner"
+
+
+def test_strict_validation_unicode_logout_pagination_and_security(
+    client: TestClient,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    # Whitespace-only password and invalid email must be rejected with localized Russian 422 messages
+    ws_pw = client.post(
+        "/api/auth/register",
+        json={"username": "ws_pass_user", "email": "ws@example.com", "password": "      "},
+    )
+    assert ws_pw.status_code == 422
+    assert "пробел" in ws_pw.json()["detail"][0]["msg"].lower()
+
+    bad_email = client.post(
+        "/api/auth/register",
+        json={"username": "bad_mail_user", "email": "not-an-email", "password": "password123"},
+    )
+    assert bad_email.status_code == 422
+    assert "электронной почты" in bad_email.json()["detail"][0]["msg"].lower()
+
+    # Unicode dotted capital I (U+0130) registers and logs in cleanly on both SQLite and PostgreSQL
+    reg_tr = client.post(
+        "/api/auth/register",
+        json={"username": "İstanbul_proof", "email": "istanbul@example.com", "password": "password123"},
+    )
+    assert reg_tr.status_code == 201
+    login_tr = client.post(
+        "/api/auth/login",
+        json={"login": "İstanbul_proof", "password": "password123"},
+    )
+    assert login_tr.status_code == 200
+    tr_headers = {"Authorization": f"Bearer {login_tr.json()['access_token']}"}
+
+    # Strict payload typing: reject booleans as int, ints as date, string as bool, unknown extra fields
+    assert (
+        client.post("/api/tasks", headers=tr_headers, json={"title": "T", "category_id": True}).status_code
+        == 422
+    )
+    assert (
+        client.post("/api/tasks", headers=tr_headers, json={"title": "T", "due_date": 0}).status_code
+        == 422
+    )
+    assert (
+        client.post("/api/tasks", headers=tr_headers, json={"title": "T", "is_completed": "yes"}).status_code
+        == 422
+    )
+    assert (
+        client.post("/api/tasks", headers=tr_headers, json={"title": "T", "unknown_field": 1}).status_code
+        == 422
+    )
+
+    # POST /api/tasks accepts is_completed: true and syncs status -> done
+    done_task = client.post(
+        "/api/tasks",
+        headers=tr_headers,
+        json={"title": "Сразу готовая задача", "is_completed": True},
+    )
+    assert done_task.status_code == 201
+    assert done_task.json()["is_completed"] is True
+    assert done_task.json()["status"] == "done"
+
+    # Client-provided `today` parameter controls overdue consistently in tasks and stats
+    dated_task = client.post(
+        "/api/tasks",
+        headers=tr_headers,
+        json={"title": "Дедлайн 15 декабря", "due_date": "2026-12-15"},
+    )
+    assert dated_task.status_code == 201
+    dated_id = dated_task.json()["id"]
+    before_deadline = client.get("/api/tasks?today=2026-12-15", headers=tr_headers)
+    assert before_deadline.status_code == 200
+    assert before_deadline.headers.get("x-total-count") == "2"
+    assert next(t for t in before_deadline.json() if t["id"] == dated_id)["is_overdue"] is False
+    assert client.get("/api/tasks/stats?today=2026-12-15", headers=tr_headers).json()["overdue"] == 0
+
+    after_deadline = client.get("/api/tasks?today=2026-12-16", headers=tr_headers)
+    assert after_deadline.status_code == 200
+    assert next(t for t in after_deadline.json() if t["id"] == dated_id)["is_overdue"] is True
+    assert client.get("/api/tasks/stats?today=2026-12-16", headers=tr_headers).json()["overdue"] == 1
+    assert client.get(f"/api/tasks/{dated_id}?today=2026-12-16", headers=tr_headers).json()["is_overdue"] is True
+
+    # Strict date query validation: numeric timestamps like today=0 must be rejected with 422
+    assert client.get("/api/tasks?today=0", headers=tr_headers).status_code == 422
+    assert client.get("/api/tasks/stats?today=0", headers=tr_headers).status_code == 422
+    assert client.get(f"/api/tasks/{dated_id}?today=0", headers=tr_headers).status_code == 422
+
+    # Tokens missing jti claim must be rejected with 401
+    future_exp = int((datetime.now(timezone.utc) + timedelta(minutes=15)).timestamp())
+    no_jti = jwt.encode({"sub": "1", "exp": future_exp}, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+    assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {no_jti}"}).status_code == 401
+
+    # Server-side logout revokes the JWT immediately
+    assert client.post("/api/auth/logout", headers=tr_headers).status_code == 204
+    assert client.get("/api/auth/me", headers=tr_headers).status_code == 401
+    assert client.post("/api/auth/logout", headers=tr_headers).status_code == 401
+
+    # Custom /docs page uses pinned Swagger UI with SRI and external init script
+    docs_html = client.get("/docs")
+    assert docs_html.status_code == 200
+    assert "swagger-ui-dist@5.36.0" in docs_html.text
+    assert 'integrity="sha384-' in docs_html.text
+    assert 'src="/docs/init.js"' in docs_html.text
+    docs_js = client.get("/docs/init.js")
+    assert docs_js.status_code == 200
+    assert "SwaggerUIBundle" in docs_js.text
+    assert "validatorUrl: null" in docs_js.text
+
+    # Auth rate limiter returns 429 with Retry-After once threshold is exceeded
+    monkeypatch.setattr(app_main.settings, "auth_rate_limit_per_minute", 3)
+    app_main._reset_rate_limiter()
+    for _ in range(3):
+        res = client.post("/api/auth/login", json={"login": "nobody", "password": "wrong"})
+        assert res.status_code == 401
+    limited = client.post("/api/auth/login", json={"login": "nobody", "password": "wrong"})
+    assert limited.status_code == 429
+    assert int(limited.headers.get("retry-after", "0")) >= 1
+
+    # X-Real-IP is only trusted from private/loopback proxies (never public direct peers)
+    class _FakeClient:
+        def __init__(self, host: str):
+            self.host = host
+
+    class _FakeReq:
+        def __init__(self, host: str, headers: dict[str, str]):
+            self.client = _FakeClient(host)
+            self.headers = headers
+
+    assert app_main._resolve_rate_limit_key(_FakeReq("172.18.0.3", {"x-real-ip": "203.0.113.5"})) == "203.0.113.5"
+    assert app_main._resolve_rate_limit_key(_FakeReq("198.51.100.7", {"x-real-ip": "203.0.113.5"})) == "198.51.100.7"
+
+    # Production config guard rejects default/whitespace JWT_SECRET and default/empty POSTGRES_PASSWORD
+    for bad_secret in ("dev-secret-change-in-production-32bytes", " " * 32, " dev-secret-change-in-production-32bytes "):
+        monkeypatch.setattr(
+            app_main,
+            "settings",
+            Settings(
+                environment="prod",
+                jwt_secret=bad_secret,
+                database_url=None,
+                postgres_host="db",
+            ),
+        )
+        with pytest.raises(RuntimeError, match="JWT_SECRET"):
+            app_main._validate_production_config()
+
+    for bad_pg_pw in ("taskpass_change_me", "", "   "):
+        monkeypatch.setattr(
+            app_main,
+            "settings",
+            Settings(
+                environment="production",
+                jwt_secret="x" * 40,
+                database_url=None,
+                postgres_host="db",
+                postgres_password=bad_pg_pw,
+            ),
+        )
+        with pytest.raises(RuntimeError, match="POSTGRES_PASSWORD"):
+            app_main._validate_production_config()
+
+    monkeypatch.setattr(
+        app_main,
+        "settings",
+        Settings(
+            environment="production",
+            jwt_secret="x" * 40,
+            database_url="postgresql+psycopg://taskuser:taskpass_change_me@db:5432/taskplanner",
+        ),
+    )
+    with pytest.raises(RuntimeError, match="POSTGRES_PASSWORD"):
+        app_main._validate_production_config()
+
+    monkeypatch.setattr(
+        app_main,
+        "settings",
+        Settings(
+            environment="production",
+            jwt_secret="x" * 40,
+            database_url=None,
+            postgres_host="db",
+            postgres_password="UniqueStrongProdPassword!2026",
+        ),
+    )
+    app_main._validate_production_config()

@@ -1,4 +1,4 @@
-"""Pydantic request and response schemas with OpenAPI metadata."""
+"""Pydantic request and response schemas with strict typing and OpenAPI metadata."""
 
 from datetime import date, datetime
 import re
@@ -9,6 +9,9 @@ from pydantic import (
     ConfigDict,
     EmailStr,
     Field,
+    PrivateAttr,
+    StrictBool,
+    StrictInt,
     computed_field,
     field_validator,
     model_validator,
@@ -19,6 +22,7 @@ StatusType = Literal["todo", "in_progress", "done"]
 SortType = Literal["created_at", "due_date", "priority"]
 HEX_COLOR_PATTERN = r"^#[0-9a-fA-F]{6}$"
 HEX_COLOR_RE = re.compile(HEX_COLOR_PATTERN)
+ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 MAX_INT32_ID = 2_147_483_647
 
 
@@ -36,6 +40,22 @@ def _strip_non_empty(value: str, field_label: str) -> str:
     return cleaned
 
 
+def _validate_strict_iso_date(v):
+    """Reject numeric timestamps or booleans; accept only YYYY-MM-DD strings, date objects, or None."""
+    if v is None:
+        return None
+    if isinstance(v, datetime) or isinstance(v, bool):
+        raise ValueError("Срок выполнения должен быть датой в формате ГГГГ-ММ-ДД")
+    if isinstance(v, date):
+        return v
+    if isinstance(v, str):
+        cleaned = v.strip()
+        if not ISO_DATE_RE.match(cleaned):
+            raise ValueError("Срок выполнения должен быть датой в формате ГГГГ-ММ-ДД")
+        return cleaned
+    raise ValueError("Срок выполнения должен быть датой в формате ГГГГ-ММ-ДД")
+
+
 class ErrorOut(BaseModel):
     detail: str = Field(
         description="Человекочитаемое описание ошибки",
@@ -49,11 +69,13 @@ class HealthOut(BaseModel):
         description="Состояние подключения к PostgreSQL",
         examples=["connected"],
     )
-    version: str = Field(description="Версия API", examples=["1.2.0"])
+    version: str = Field(description="Версия API", examples=["1.2.1"])
     timestamp: datetime = Field(description="Текущее серверное время (UTC)")
 
 
 class UserRegister(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     username: str = Field(
         min_length=3,
         max_length=50,
@@ -68,14 +90,17 @@ class UserRegister(BaseModel):
     password: str = Field(
         min_length=6,
         max_length=72,
-        description="Пароль (от 6 символов, не более 72 байт в UTF-8 для bcrypt)",
+        description="Пароль (от 6 символов, не из одних пробелов, не более 72 байт в UTF-8 для bcrypt)",
         examples=["TaskUser2026!"],
     )
 
     @field_validator("email", mode="before")
     @classmethod
     def strip_email_before(cls, v):
-        return v.strip() if isinstance(v, str) else v
+        if isinstance(v, str):
+            _reject_nul(v, "Электронная почта")
+            return v.strip()
+        return v
 
     @field_validator("username")
     @classmethod
@@ -97,12 +122,16 @@ class UserRegister(BaseModel):
     @classmethod
     def validate_password_bytes(cls, v: str) -> str:
         _reject_nul(v, "Пароль")
+        if not v.strip():
+            raise ValueError("Пароль не может состоять только из пробелов")
         if len(v.encode("utf-8")) > 72:
             raise ValueError("Пароль превышает допустимую длину (72 байта в UTF-8)")
         return v
 
 
 class UserLogin(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     login: str = Field(
         min_length=1,
         max_length=120,
@@ -119,7 +148,8 @@ class UserLogin(BaseModel):
     @field_validator("login")
     @classmethod
     def normalize_login(cls, v: str) -> str:
-        return _strip_non_empty(v, "Логин или email").lower()
+        # Preserve original case so database lower() normalizes both sides identically (e.g. U+0130)
+        return _strip_non_empty(v, "Логин или email")
 
     @field_validator("password")
     @classmethod
@@ -143,6 +173,8 @@ class TokenOut(BaseModel):
 
 
 class CategoryCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     name: str = Field(
         min_length=1,
         max_length=60,
@@ -200,6 +232,7 @@ def _make_non_nullable_optional_schema(field_names: tuple[str, ...]):
 
 class CategoryUpdate(BaseModel):
     model_config = ConfigDict(
+        extra="forbid",
         json_schema_extra=_make_non_nullable_optional_schema(("name", "color")),
     )
 
@@ -255,6 +288,8 @@ class CategoryOut(BaseModel):
 
 
 class SubtaskCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
     title: str = Field(
         min_length=1,
         max_length=200,
@@ -279,6 +314,11 @@ class SubtaskOut(BaseModel):
 
 
 class TaskCreate(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra=_make_non_nullable_optional_schema(("is_completed",)),
+    )
+
     title: str = Field(
         min_length=1,
         max_length=200,
@@ -301,7 +341,11 @@ class TaskCreate(BaseModel):
         description="Статус выполнения: todo, in_progress или done",
         examples=["todo"],
     )
-    category_id: int | None = Field(
+    is_completed: StrictBool | None = Field(
+        default=None,
+        description="Опциональный флаг выполнения (синхронизируется со status)",
+    )
+    category_id: StrictInt | None = Field(
         default=None,
         ge=1,
         le=MAX_INT32_ID,
@@ -313,6 +357,11 @@ class TaskCreate(BaseModel):
         description="Срок выполнения в формате ГГГГ-ММ-ДД",
         examples=["2026-12-15"],
     )
+
+    @field_validator("due_date", mode="before")
+    @classmethod
+    def validate_due_date_strict(cls, v):
+        return _validate_strict_iso_date(v)
 
     @field_validator("title")
     @classmethod
@@ -328,9 +377,28 @@ class TaskCreate(BaseModel):
         cleaned = v.strip()
         return cleaned if cleaned else None
 
+    @model_validator(mode="after")
+    def sync_completion_fields(self) -> "TaskCreate":
+        if "is_completed" in self.model_fields_set and self.is_completed is None:
+            raise ValueError("Поле «Флаг выполнения» не может быть null")
+        has_status = "status" in self.model_fields_set
+        has_completed = "is_completed" in self.model_fields_set and self.is_completed is not None
+        if has_status and has_completed and (self.status == "done") != self.is_completed:
+            raise ValueError("Поля status и is_completed противоречат друг другу")
+        if not has_status and has_completed:
+            self.status = "done" if self.is_completed else "todo"
+        return self
+
+
+class TaskPut(TaskCreate):
+    """Full replacement payload for PUT /api/tasks/{task_id} (requires title)."""
+
+    pass
+
 
 class TaskUpdate(BaseModel):
     model_config = ConfigDict(
+        extra="forbid",
         json_schema_extra=_make_non_nullable_optional_schema(
             ("title", "priority", "status", "is_completed")
         ),
@@ -356,11 +424,11 @@ class TaskUpdate(BaseModel):
         default=None,
         description="Статус: todo, in_progress или done (синхронизируется с is_completed)",
     )
-    is_completed: bool | None = Field(
+    is_completed: StrictBool | None = Field(
         default=None,
         description="Флаг выполнения (синхронизируется со status)",
     )
-    category_id: int | None = Field(
+    category_id: StrictInt | None = Field(
         default=None,
         ge=1,
         le=MAX_INT32_ID,
@@ -370,6 +438,11 @@ class TaskUpdate(BaseModel):
         default=None,
         description="Срок выполнения ГГГГ-ММ-ДД (передайте null для очистки)",
     )
+
+    @field_validator("due_date", mode="before")
+    @classmethod
+    def validate_due_date_strict(cls, v):
+        return _validate_strict_iso_date(v)
 
     @field_validator("title")
     @classmethod
@@ -406,6 +479,7 @@ class TaskUpdate(BaseModel):
 
 class TaskOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
+    _reference_today: date | None = PrivateAttr(default=None)
 
     id: int = Field(description="Идентификатор задачи", examples=[1])
     user_id: int = Field(description="Идентификатор владельца задачи", examples=[1])
@@ -426,7 +500,8 @@ class TaskOut(BaseModel):
     def is_overdue(self) -> bool:
         if self.is_completed or self.due_date is None:
             return False
-        return self.due_date < date.today()
+        ref_today = getattr(self, "_reference_today", None) or date.today()
+        return self.due_date < ref_today
 
 
 class TaskStatsOut(BaseModel):

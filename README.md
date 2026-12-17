@@ -26,7 +26,7 @@
   <img src="https://img.shields.io/badge/FastAPI-0.115-0b6a55?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI">
   <img src="https://img.shields.io/badge/PostgreSQL-16-336791?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL 16">
   <img src="https://img.shields.io/badge/Docker-Compose-2496ed?style=flat-square&logo=docker&logoColor=white" alt="Docker Compose">
-  <img src="https://img.shields.io/badge/version-1.2.0-0b6a55?style=flat-square" alt="Version 1.2.0">
+  <img src="https://img.shields.io/badge/version-1.2.1-0b6a55?style=flat-square" alt="Version 1.2.1">
   <img src="https://img.shields.io/badge/license-MIT-4b5a55?style=flat-square" alt="MIT License">
 </p>
 
@@ -101,9 +101,9 @@
     <td width="50%" valign="top">
       <h3>Бэкенд, безопасность и DevOps</h3>
       <ul>
-        <li>20 операций REST API на 13 маршрутах (FastAPI + SQLAlchemy 2 + Pydantic v2), спецификация OpenAPI 3.1.</li>
-        <li>Аутентификация Bearer JWT (HS256), хеширование паролей <code>bcrypt</code> (cost factor 12), санитизация ошибок валидации (пароль не возвращается в 422), защита от IDOR (404 на чужие ресурсы) и NUL-символов.</li>
-        <li>Контейнеризация через Docker Compose (PostgreSQL 16 + FastAPI от непривилегированного <code>appuser</code> + Nginx 1.27), привязка к <code>127.0.0.1</code> и проверки <code>healthcheck</code>.</li>
+        <li>21 операция REST API на 14 маршрутах (FastAPI + SQLAlchemy 2 + Pydantic v2 + Alembic), спецификация OpenAPI 3.1.</li>
+        <li>Аутентификация Bearer JWT (HS256) с серверным отзывом токенов (<code>POST /api/auth/logout</code>), хеширование <code>bcrypt</code> (cost 12) с выравниванием времени входа, rate limiting (<code>429</code>), строгий CSP без inline-скриптов, защита от IDOR и NUL-символов.</li>
+        <li>Контейнеризация через Docker Compose (PostgreSQL 16 + непривилегированный FastAPI с 2 воркерами + непривилегированный Nginx 1.27), привязка к <code>127.0.0.1</code>, лимиты ресурсов и проверки <code>healthcheck</code>.</li>
         <li>Скрипты резервного копирования и восстановления <code>pg_dump</code> / <code>psql</code> (Bash и PowerShell) и автоматический CI в GitHub Actions.</li>
       </ul>
     </td>
@@ -219,7 +219,7 @@ erDiagram
 
 | Слой | Технологии |
 |---|---|
-| **Backend** | Python 3.12, FastAPI 0.115, Uvicorn, SQLAlchemy 2.0, Pydantic v2, PyJWT, bcrypt, psycopg 3 |
+| **Backend** | Python 3.12, FastAPI 0.115, Uvicorn, SQLAlchemy 2.0, Alembic, Pydantic v2, PyJWT, bcrypt, psycopg 3 |
 | **База данных** | PostgreSQL 16 Alpine (production/Docker), SQLite (быстрые модульные тесты) |
 | **Frontend** | HTML5 (семантика, WAI-ARIA), CSS3 (БЭМ, Grid/Flexbox, переменные тем), ES6+ Fetch API, Service Worker (PWA), без сторонних JS-фреймворков в планировщике |
 | **Инфраструктура** | Docker Compose, Nginx 1.27, GitHub Actions CI, GitHub Pages, `pg_dump` / `psql` |
@@ -233,14 +233,16 @@ erDiagram
 task-planner/
 ├── backend/
 │   ├── app/
-│   │   ├── main.py             # 20 операций REST API, OpenAPI 3.1, валидация и обработчики
-│   │   ├── models.py           # ORM-модели SQLAlchemy 2 (User, Category, Task, Subtask)
-│   │   ├── schemas.py          # Pydantic v2 схемы и валидация данных
-│   │   ├── auth.py             # bcrypt (cost factor 12) + Bearer JWT (HS256)
+│   │   ├── main.py             # 21 операция REST API, OpenAPI 3.1, валидация, rate limiting и Swagger SRI
+│   │   ├── models.py           # ORM-модели SQLAlchemy 2 (User, Category, Task, Subtask, RevokedToken)
+│   │   ├── migrations.py       # Автоматическое применение миграций Alembic при старте
+│   │   ├── schemas.py          # Строгие Pydantic v2 схемы (extra="forbid", StrictInt/StrictBool)
+│   │   ├── auth.py             # bcrypt (cost 12) + Bearer JWT (HS256, jti, серверный отзыв)
 │   │   ├── database.py         # Движок SQLAlchemy и сессии БД
 │   │   └── config.py           # Настройки окружения и безопасная сборка URL БД
+│   ├── alembic/                # Версионированные миграции схемы PostgreSQL
 │   ├── tests/test_api.py       # Интеграционные и граничные автотесты pytest
-│   ├── Dockerfile              # python:3.12-slim, непривилегированный appuser, healthcheck
+│   ├── Dockerfile              # python:3.12-slim, непривилегированный appuser, 2 воркера, healthcheck
 │   ├── .dockerignore           # Исключение локальных кэшей и .env из контекста сборки
 │   └── requirements.txt
 ├── frontend/                   # Клиент для Docker + Nginx
@@ -249,14 +251,17 @@ task-planner/
 │   ├── api-docs/               # Обзор REST API, openapi.json и статический Swagger UI
 │   ├── css/styles.css          # Стили светлой и тёмной тем, mobile-first, БЭМ
 │   ├── js/theme.js             # Единая синхронизация тем и View Transitions
-│   ├── js/api.js               # REST-клиент Fetch API (JWT, timeout, no-store)
+│   ├── js/api.js               # REST-клиент Fetch API (JWT, PATCH, timeout, no-store)
 │   ├── js/motion.js            # Скролл-сценарий, созвездие частиц и песочница
 │   ├── js/app.js               # Контроллер рабочей области, FLIP-переходы, модальные окна
+│   ├── js/about.js             # Внешний скрипт страницы /about/ (строгий CSP)
+│   ├── js/api-docs.js          # Внешний скрипт каталога /api-docs/ (строгий CSP)
+│   ├── js/swagger-page.js      # Внешний скрипт /api-docs/swagger.html (строгий CSP)
 │   ├── sw.js                   # Service Worker (PWA)
 │   ├── manifest.webmanifest    # PWA-манифест
 │   ├── icons/ & images/        # Иконки PWA, OG-превью и растровые фоны WebP
-│   ├── nginx.conf              # Обратный прокси (/api/, /docs, /openapi.json)
-│   └── Dockerfile              # nginx:1.27-alpine + healthcheck
+│   ├── nginx.conf              # Обратный прокси, строгий CSP, rate limiting и =404
+│   └── Dockerfile              # nginxinc/nginx-unprivileged:1.27-alpine + healthcheck
 ├── docs/                       # Публикация на GitHub Pages (с локальным адаптером docs/js/api.js)
 ├── scripts/
 │   ├── backup_db.sh            # Резервное копирование PostgreSQL (Linux/macOS/Git Bash)
@@ -280,7 +285,7 @@ cd task-planner
 docker compose up --build -d
 ```
 
-При необходимости настройки параметров скопируйте `.env.example` в `.env` (пароль по умолчанию в `.env.example` совпадает с настройками `docker-compose.yml`, а URL подключения собирается программно через `SQLAlchemy URL.create`, поэтому спецсимволы в пароле обрабатываются корректно). Перед развёртыванием вне `localhost` задайте случайный `JWT_SECRET` длиной от 32 символов и установите `ENVIRONMENT=production`.
+При необходимости настройки параметров скопируйте `.env.example` в `.env` (пароль по умолчанию в `.env.example` совпадает с настройками `docker-compose.yml`, а URL подключения собирается программно через `SQLAlchemy URL.create`, поэтому спецсимволы в пароле обрабатываются корректно). Перед развёртыванием вне `localhost` задайте уникальные `JWT_SECRET` (длиной от 32 символов) и `POSTGRES_PASSWORD`, а также установите `ENVIRONMENT=production` (в production-режиме сервер проверяет оба секрета при старте и отключает публичные `/docs` и `/openapi.json`).
 
 Проверка готовности контейнеров:
 
@@ -317,19 +322,20 @@ curl http://localhost:8080/api/health
 
 | Группа | Метод и путь | Назначение |
 |---|---|---|
-| **Система** | `GET /api/health` | Проверка подключения к БД (`SELECT 1`), версии (`1.2.0`) и UTC-времени |
+| **Система** | `GET /api/health` | Проверка подключения к БД (`SELECT 1`), версии (`1.2.1`) и UTC-времени |
 | **Аутентификация** | `POST /api/auth/register` | Регистрация (`bcrypt`), создание 3 стартовых категорий и выдача JWT |
-| | `POST /api/auth/login` | Вход по логину или email без учёта регистра (`lower()`) и выдача JWT |
+| | `POST /api/auth/login` | Вход по логину или email без учёта регистра на стороне БД (`lower()`) и выдача JWT |
+| | `POST /api/auth/logout` | Серверный отзыв текущего JWT-токена (таблица `revoked_tokens`, HTTP 204) |
 | | `GET /api/auth/me` | Профиль текущего авторизованного пользователя |
 | **Категории** | `GET /api/categories` | Список категорий текущего пользователя |
 | | `POST /api/categories` | Создание категории (`name`, HEX-цвет `#RRGGBB`) |
-| | `PUT / PATCH /api/categories/{category_id}` | Частичное или полное обновление названия и/или цвета категории |
+| | `PUT / PATCH /api/categories/{category_id}` | Полное (`PUT`) или частичное (`PATCH`) обновление названия и цвета категории |
 | | `DELETE /api/categories/{category_id}` | Удаление категории (`tasks.category_id → NULL`) |
-| **Задачи** | `GET /api/tasks/stats` | Сводная статистика (`total`, `active`, `completed`, `overdue`, приоритеты) |
-| | `GET /api/tasks` | Список задач (`completed`, `overdue`, `status`, `priority`, `category_id`, `search`, `sort`, `limit`, `offset`) |
+| **Задачи** | `GET /api/tasks/stats` | Сводная статистика (`total`, `active`, `completed`, `overdue`, приоритеты; опционально `today`) |
+| | `GET /api/tasks` | Список задач (`completed`, `overdue`, `status`, `priority`, `category_id`, `search`, `sort`, `today`, `limit`, `offset`, заголовок `X-Total-Count`) |
 | | `POST /api/tasks` | Создание новой задачи |
 | | `GET /api/tasks/{task_id}` | Детальная карточка задачи с категорией и подзадачами |
-| | `PUT / PATCH /api/tasks/{task_id}` | Обновление полей задачи с синхронизацией `status` и `is_completed` |
+| | `PUT / PATCH /api/tasks/{task_id}` | Полное (`PUT`) или частичное (`PATCH`) обновление полей задачи с синхронизацией `status` и `is_completed` |
 | | `PATCH /api/tasks/{task_id}/toggle` | Атомарное переключение выполнения (`done` ↔ `todo`) |
 | | `DELETE /api/tasks/{task_id}` | Удаление задачи и всех её подзадач (`ON DELETE CASCADE`) |
 | **Подзадачи** | `POST /api/tasks/{task_id}/subtasks` | Добавление подзадачи к задаче |
@@ -343,7 +349,7 @@ curl http://localhost:8080/api/health
 В репозитории автоматизированы два уровня проверок (запускаются в [GitHub Actions CI](.github/workflows/ci.yml)):
 
 1. **Интеграционные и граничные тесты `pytest` (SQLite и PostgreSQL 16):** регистрация, вход с кириллицей, проверка JWT (просроченные, без `exp`, невалидный `sub`), CRUD категорий/задач/подзадач, каскадное удаление и `SET NULL`, изоляция данных между пользователями (IDOR → 404), экранирование `%` и `_` в поиске, отклонение NUL-символов (422), санитизация паролей в ошибках валидации, лимит `bcrypt` (72 байта UTF-8), проверка контракта OpenAPI 3.1.
-2. **Проверки сборки и синхронности статики:** валидация `docker-compose.yml`, побайтовая сверка 18 общих статических файлов между `frontend/` и `docs/`, живой smoke-тест Docker Compose (`/api/health`, `/about/`, `/api-docs/`, совпадение `/openapi.json` и `/api-docs/openapi.json`, резервное копирование `pg_dump`).
+2. **Проверки сборки и синхронности статики:** валидация `docker-compose.yml`, побайтовая сверка 21 общего статического файла между `frontend/` и `docs/`, живой smoke-тест Docker Compose (`/api/health`, `/about/`, `/api-docs/`, строгий `Content-Security-Policy`, возврат `404` для несуществующих маршрутов, совпадение `/openapi.json` и `/api-docs/openapi.json`, резервное копирование `pg_dump`).
 
 Запуск тестов внутри работающего Docker-стека:
 
@@ -365,12 +371,13 @@ docker compose exec -T db psql -U taskuser -d postgres -c "DROP DATABASE IF EXIS
 
 | Версия | Основные изменения |
 |---|---|
-| [`v0.1.0`](../../tree/v0.1.0) | Схема БД PostgreSQL 16 (4 таблицы), FastAPI REST API, JWT + bcrypt, базовый набор автотестов `pytest` и OpenAPI |
-| [`v0.2.0`](../../tree/v0.2.0) | Семантическая вёрстка HTML5/CSS3/БЭМ, Fetch API, PWA-манифест, Service Worker и автономное демо на GitHub Pages |
-| [`v0.3.0`](../../tree/v0.3.0) | Сборка Docker Compose (PostgreSQL 16 + FastAPI + Nginx), скрипты `pg_dump`, обработка сетевых сбоев и GitHub Actions CI |
-| [`v1.0.0`](../../tree/v1.0.0) | Светлая и тёмная темы, скролл-сценарий, интерактивный пример, локальные профили в демо, проверки доступности и мобильная адаптация |
-| [`v1.1.0`](../../tree/v1.1.0) | Страница `/about/`, статический раздел `/api-docs/` + Swagger UI, фоновое созвездие частиц, редактирование категорий, `PATCH`-маршруты и `restore_db.ps1` |
-| [`v1.1.1`](../../tree/v1.1.1) | Центрирование длинного скролл-сценария, локальные подсветки карточек, исправление навигации подстраниц и переноса URL в Swagger UI |
-| [`v1.2.0`](../../tree/v1.2.0) | Усиление безопасности и конкурентности бэкенда (санитизация 422, защита от NUL-байтов, `URL.create`, `127.0.0.1`), защита от асинхронных гонок на клиенте, единая синхронизация тем, FLIP-переходы списка, индикатор демо-режима и счётчик поиска |
+| [`v0.1.0`](https://github.com/APELSINKos/task-planner/tree/v0.1.0) | Схема БД PostgreSQL 16 (4 таблицы), FastAPI REST API, JWT + bcrypt, базовый набор автотестов `pytest` и OpenAPI |
+| [`v0.2.0`](https://github.com/APELSINKos/task-planner/tree/v0.2.0) | Семантическая вёрстка HTML5/CSS3/БЭМ, Fetch API, PWA-манифест, Service Worker и автономное демо на GitHub Pages |
+| [`v0.3.0`](https://github.com/APELSINKos/task-planner/tree/v0.3.0) | Сборка Docker Compose (PostgreSQL 16 + FastAPI + Nginx), скрипты `pg_dump`, обработка сетевых сбоев и GitHub Actions CI |
+| [`v1.0.0`](https://github.com/APELSINKos/task-planner/tree/v1.0.0) | Светлая и тёмная темы, скролл-сценарий, интерактивный пример, локальные профили в демо, проверки доступности и мобильная адаптация |
+| [`v1.1.0`](https://github.com/APELSINKos/task-planner/tree/v1.1.0) | Страница `/about/`, статический раздел `/api-docs/` + Swagger UI, фоновое созвездие частиц, редактирование категорий, `PATCH`-маршруты и `restore_db.ps1` |
+| [`v1.1.1`](https://github.com/APELSINKos/task-planner/tree/v1.1.1) | Центрирование длинного скролл-сценария, локальные подсветки карточек, исправление навигации подстраниц и переноса URL в Swagger UI |
+| [`v1.2.0`](https://github.com/APELSINKos/task-planner/tree/v1.2.0) | Усиление безопасности и конкурентности бэкенда (санитизация 422, защита от NUL-байтов, `URL.create`, `127.0.0.1`), защита от асинхронных гонок на клиенте, единая синхронизация тем, FLIP-переходы списка, индикатор демо-режима и счётчик поиска |
+| [`v1.2.1`](https://github.com/APELSINKos/task-planner/tree/v1.2.1) | Устранение гонки `DELETE`/`PUT` категорий (`SELECT ... FOR UPDATE`), миграции Alembic и чистка индексов/CHECK-ограничений БД, серверный `POST /api/auth/logout`, rate limiting и выравнивание времени входа, строгий CSP без inline-скриптов, непривилегированный Nginx, строгая валидация Pydantic, параметр `today` и исправления адаптивной вёрстки (topbar, Swagger UI 375px, прокрутка сайдбара) |
 
 Полная история изменений ведётся в [CHANGELOG.md](CHANGELOG.md). Проект распространяется под лицензией [MIT](LICENSE).

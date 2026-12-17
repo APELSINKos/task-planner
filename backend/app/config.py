@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "Планировщик задач API"
-    app_version: str = "1.2.0"
+    app_version: str = "1.2.1"
     environment: str = "development"
     database_url: str | None = None
     postgres_host: str | None = None
@@ -26,7 +26,12 @@ class Settings(BaseSettings):
     jwt_secret: str = Field(default="dev-secret-change-in-production-32bytes", min_length=32)
     jwt_algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"
     jwt_expire_minutes: int = Field(default=1440, gt=0)
+    auth_rate_limit_per_minute: int = Field(default=20, ge=0)
     cors_origins: str = "http://localhost:8080,http://127.0.0.1:8080"
+
+    @property
+    def is_production(self) -> bool:
+        return self.environment.strip().lower() in {"prod", "production"}
 
     @property
     def resolved_database_url(self) -> str | URL:

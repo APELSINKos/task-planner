@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="Документация REST API веб-приложения «Планировщик задач»: 20 операций OpenAPI 3.1, схема JSON и интерактивный Swagger UI.">
+  <meta name="description" content="Документация REST API веб-приложения «Планировщик задач»: 21 операция OpenAPI 3.1, схема JSON и интерактивный Swagger UI.">
   <meta name="theme-color" content="#0b6a55">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Документация API — Планировщик задач">
@@ -77,16 +77,16 @@
 
         <h1 class="api-hero__title" id="api-docs-title">Документация REST API</h1>
         <p class="api-hero__lead">
-          Полный справочник маршрутов FastAPI для веб-приложения «Планировщик задач» (версия <code>v1.2.0</code>,
+          Полный справочник маршрутов FastAPI для веб-приложения «Планировщик задач» (версия <code>v1.2.1</code>,
           спецификация OpenAPI 3.1). Защищённые запросы используют заголовок <code>Authorization: Bearer &lt;JWT&gt;</code>.
         </p>
 
         <div class="api-summary-strip" aria-label="Сводка по контракту API">
-          <span class="api-pill"><strong>20</strong> операций</span>
-          <span class="api-pill"><strong>13</strong> маршрутов</span>
+          <span class="api-pill"><strong>21</strong> операция</span>
+          <span class="api-pill"><strong>14</strong> маршрутов</span>
           <span class="api-pill"><strong>5</strong> групп (тегов)</span>
           <span class="api-pill">OpenAPI <strong>3.1.0</strong></span>
-          <span class="api-pill">Версия <strong>v1.2.0</strong></span>
+          <span class="api-pill">Версия <strong>v1.2.1</strong></span>
         </div>
 
         <div class="api-notice" role="region" aria-label="Режимы работы документации и сервера">
@@ -218,6 +218,19 @@
                   <td>
                     <p class="api-route__summary">Профиль текущего пользователя</p>
                     <p class="api-route__note">Возвращает публичный профиль пользователя, соответствующего переданному Bearer JWT.</p>
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <div class="api-route__endpoint">
+                      <span class="api-method api-method--post">POST</span>
+                      <code class="api-path">/api/auth/logout</code>
+                    </div>
+                  </td>
+                  <td><span class="api-auth api-auth--jwt">Bearer JWT</span></td>
+                  <td>
+                    <p class="api-route__summary">Завершение сессии и отзыв токена</p>
+                    <p class="api-route__note">Заносит идентификатор токена (<code>jti</code>) в таблицу отзывов (HTTP 204); дальнейшие запросы с ним отклоняются с HTTP 401.</p>
                   </td>
                 </tr>
               </tbody>
@@ -508,58 +521,6 @@
     </div>
   </footer>
 
-  <script>
-    (function () {
-      var liveBtn = document.getElementById("btn-live-docs");
-      var liveHint = document.getElementById("api-live-hint");
-
-      function detectLiveServer() {
-        if (
-          location.protocol === "file:" ||
-          location.hostname.endsWith("github.io") ||
-          typeof fetch !== "function"
-        ) {
-          return Promise.resolve(false);
-        }
-        var controller = typeof AbortController === "function" ? new AbortController() : null;
-        var timer = controller ? setTimeout(function () { controller.abort(); }, 1500) : null;
-        var opts = { cache: "no-store" };
-        if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
-          if (timer) clearTimeout(timer);
-          opts.signal = AbortSignal.timeout(1500);
-        } else if (controller) {
-          opts.signal = controller.signal;
-        }
-        return fetch("../api/health", opts)
-          .then(function (res) {
-            if (!res.ok) return false;
-            return res.json().then(function (data) {
-              return Boolean(data && data.status === "ok");
-            });
-          })
-          .catch(function () {
-            return false;
-          })
-          .finally(function () {
-            if (timer) clearTimeout(timer);
-          });
-      }
-
-      detectLiveServer().then(function (isLiveServer) {
-        if (!isLiveServer) return;
-        if (liveBtn) liveBtn.hidden = false;
-        if (liveHint) {
-          liveHint.innerHTML =
-            'Вы открыли приложение с сервера: живой Swagger UI с выполнением запросов к PostgreSQL доступен по адресу <a class="about-spec__link" href="/docs" target="_blank" rel="noopener noreferrer">/docs</a>.';
-        }
-      });
-
-      if ("serviceWorker" in navigator) {
-        window.addEventListener("load", function () {
-          navigator.serviceWorker.register("../sw.js").catch(function () {});
-        });
-      }
-    })();
-  </script>
+  <script defer src="../js/api-docs.js"></script>
 </body>
 </html>

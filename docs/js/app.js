@@ -24,6 +24,8 @@ const state = {
   showingShowcase: false,
   categories: [],
   tasks: [],
+  totalMatchingTasks: 0,
+  loadingMoreTasks: false,
   stats: null,
   selectedCategoryId: null,
   statusFilter: "all",
@@ -131,6 +133,8 @@ const el = {
   tasksEmptyTitle: document.getElementById("tasks-empty-title"),
   tasksEmptyText: document.getElementById("tasks-empty-text"),
   taskList: document.getElementById("task-list"),
+  tasksPagination: document.getElementById("tasks-pagination"),
+  btnLoadMore: document.getElementById("btn-load-more"),
 
   taskModal: document.getElementById("task-modal"),
   taskModalTitle: document.getElementById("task-modal-title"),
@@ -485,6 +489,8 @@ function clearWorkspaceUi() {
   stopTaskRowMotion();
   state.categories = [];
   state.tasks = [];
+  state.totalMatchingTasks = 0;
+  state.loadingMoreTasks = false;
   state.stats = null;
   state.activeDetailTaskId = null;
   state.workspaceRequestSeq += 1;
@@ -551,6 +557,8 @@ function clearWorkspaceUi() {
 
   el.tasksLoading.hidden = true;
   el.tasksEmpty.hidden = true;
+  if (el.tasksPagination) el.tasksPagination.hidden = true;
+  if (el.btnLoadMore) el.btnLoadMore.disabled = false;
 
   el.statTotal.textContent = "0";
   el.statActive.textContent = "0";
@@ -1099,15 +1107,29 @@ function renderTasks({ animate = false } = {}) {
     if (state.stats) {
       const total = state.stats.total;
       const shown = state.tasks.length;
+      const matched = Math.max(shown, state.totalMatchingTasks || shown);
       if (total === 0) {
         el.tasksCount.textContent = "";
       } else if (hasActiveFilters()) {
-        el.tasksCount.textContent = `Найдено ${shown} из ${total}`;
+        el.tasksCount.textContent =
+          matched > shown
+            ? `Показано ${shown} из ${matched} найденных`
+            : `Найдено ${matched} из ${total}`;
       } else {
         el.tasksCount.textContent = `Показано ${shown} из ${total}`;
       }
     } else {
       el.tasksCount.textContent = "";
+    }
+  }
+
+  if (el.tasksPagination) {
+    const hasMore = state.tasks.length > 0 && state.tasks.length < state.totalMatchingTasks;
+    el.tasksPagination.hidden = !hasMore;
+    if (el.btnLoadMore && hasMore) {
+      const remaining = state.totalMatchingTasks - state.tasks.length;
+      el.btnLoadMore.textContent = `Показать ещё (осталось ${remaining})`;
+      el.btnLoadMore.disabled = state.loadingMoreTasks;
     }
   }
 
@@ -1260,6 +1282,12 @@ async function loadWorkspace() {
       return;
     }
     state.categories = categories;
+    if (
+      state.selectedCategoryId !== null &&
+      !state.categories.some((c) => c.id === state.selectedCategoryId)
+    ) {
+      state.selectedCategoryId = null;
+    }
     renderCategories();
     syncActiveFiltersUi();
     await loadTasks({ animate: !isInitialLoad });
@@ -1285,9 +1313,11 @@ async function loadTasks({ animate = false } = {}) {
   const requestSeq = ++state.tasksRequestSeq;
   const sessionSeq = state.sessionRequestSeq;
   const token = api.getToken();
+  const todayIso = getLocalTodayIso();
   const params = {
     sort: state.sort,
     search: state.search,
+    today: todayIso,
   };
   if (state.statusFilter === "active") {
     params.completed = false;
@@ -1300,11 +1330,14 @@ async function loadTasks({ animate = false } = {}) {
   if (state.selectedCategoryId !== null) params.category_id = state.selectedCategoryId;
 
   try {
-    const [rawTasks, stats] = await Promise.all([api.getTasks(params), api.getStats()]);
+    const [rawTasks, stats] = await Promise.all([api.getTasks(params), api.getStats(todayIso)]);
     if (requestSeq !== state.tasksRequestSeq || !isSameSession(sessionSeq, token)) {
       return;
     }
     state.tasks = rawTasks;
+    state.totalMatchingTasks =
+      typeof api.lastTasksTotalCount === "number" ? api.lastTasksTotalCount : rawTasks.length;
+    state.loadingMoreTasks = false;
     state.stats = stats;
     state.workspaceDatesStale = false;
     state.lastLoadedDate = getLocalTodayIso();
@@ -1320,6 +1353,58 @@ async function loadTasks({ animate = false } = {}) {
     el.tasksLoading.hidden = true;
     el.taskList.setAttribute("aria-busy", "false");
     handleApiError(err, "Не удалось загрузить задачи");
+  }
+}
+
+async function loadMoreTasks() {
+  if (state.loadingMoreTasks || state.tasks.length >= state.totalMatchingTasks) return;
+  const requestSeq = state.tasksRequestSeq;
+  const sessionSeq = state.sessionRequestSeq;
+  const token = api.getToken();
+  const todayIso = getLocalTodayIso();
+  const params = {
+    sort: state.sort,
+    search: state.search,
+    today: todayIso,
+    limit: 100,
+    offset: state.tasks.length,
+  };
+  if (state.statusFilter === "active") {
+    params.completed = false;
+  } else if (state.statusFilter === "overdue") {
+    params.overdue = true;
+  } else if (state.statusFilter === "completed") {
+    params.completed = true;
+  }
+  if (state.priorityFilter) params.priority = state.priorityFilter;
+  if (state.selectedCategoryId !== null) params.category_id = state.selectedCategoryId;
+
+  state.loadingMoreTasks = true;
+  if (el.btnLoadMore) el.btnLoadMore.disabled = true;
+  try {
+    const pageTasks = await api.getTasks(params);
+    if (requestSeq !== state.tasksRequestSeq || !isSameSession(sessionSeq, token)) return;
+    const seen = new Set(state.tasks.map((t) => t.id));
+    for (const item of pageTasks) {
+      if (!seen.has(item.id)) {
+        state.tasks.push(item);
+        seen.add(item.id);
+      }
+    }
+    if (typeof api.lastTasksTotalCount === "number") {
+      state.totalMatchingTasks = api.lastTasksTotalCount;
+    } else if (pageTasks.length === 0) {
+      state.totalMatchingTasks = state.tasks.length;
+    }
+    renderTasks({ animate: false });
+  } catch (err) {
+    if (requestSeq !== state.tasksRequestSeq || !isSameSession(sessionSeq, token)) return;
+    handleApiError(err, "Не удалось загрузить дополнительные задачи");
+  } finally {
+    if (requestSeq === state.tasksRequestSeq) {
+      state.loadingMoreTasks = false;
+      if (el.btnLoadMore) el.btnLoadMore.disabled = false;
+    }
   }
 }
 
@@ -1630,7 +1715,11 @@ async function submitNewCategory(nameInput, colorInput, onSuccess, submitBtn = n
   if (submitBtn && submitBtn.disabled) return;
   const name = nameInput.value.trim();
   const color = colorInput.value;
-  if (!name) return;
+  if (!name) {
+    showToast("Введите название категории", "error");
+    nameInput.focus();
+    return;
+  }
   const sessionSeq = state.sessionRequestSeq;
   const token = api.getToken();
   if (submitBtn) submitBtn.disabled = true;
@@ -1651,7 +1740,7 @@ async function submitNewCategory(nameInput, colorInput, onSuccess, submitBtn = n
 
 async function renderDetailTask(taskId, expectedSeq = null) {
   const requestSeq = expectedSeq !== null ? expectedSeq : ++state.detailRequestSeq;
-  const task = await api.getTask(taskId);
+  const task = await api.getTask(taskId, getLocalTodayIso());
   if (requestSeq !== state.detailRequestSeq || !state.user) {
     return false;
   }
@@ -2032,13 +2121,17 @@ function bindEvents() {
     const username = document.getElementById("reg-username").value.trim();
     const email = document.getElementById("reg-email").value.trim();
     const password = document.getElementById("reg-password").value;
-    const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && !email.includes("..");
     const passwordBytes =
       typeof TextEncoder === "function" ? new TextEncoder().encode(password).length : password.length;
     if (username.length < 3 || !emailValid || password.length < 6) {
       showAuthError(
         "Проверьте корректность имени (от 3 символов), email и пароля (от 6 символов)"
       );
+      return;
+    }
+    if (!password.trim()) {
+      showAuthError("Пароль не может состоять только из пробелов");
       return;
     }
     if (passwordBytes > 72) {
@@ -2070,6 +2163,7 @@ function bindEvents() {
   });
 
   el.btnLogout.addEventListener("click", () => {
+    const tokenToRevoke = api.getToken();
     state.pendingRequestedView = null;
     api.setToken(null);
     resetFilters();
@@ -2078,7 +2172,14 @@ function bindEvents() {
     el.registerForm.reset();
     setAuthTab("login");
     showAuthView();
+    if (typeof api.logout === "function" && tokenToRevoke) {
+      api.logout(tokenToRevoke).catch(() => {});
+    }
   });
+
+  if (el.btnLoadMore) {
+    el.btnLoadMore.addEventListener("click", loadMoreTasks);
+  }
 
   el.btnRetry.addEventListener("click", () => {
     if (!state.user && api.getToken()) {
@@ -2138,7 +2239,12 @@ function bindEvents() {
     const detailSeq = state.detailRequestSeq;
     const sessionSeq = state.sessionRequestSeq;
     const token = api.getToken();
-    if (!title || !targetTaskId) return;
+    if (!targetTaskId) return;
+    if (!title) {
+      showDetailError("Введите название подзадачи");
+      el.newSubtaskTitle.focus();
+      return;
+    }
     if (el.subtaskSubmitBtn) el.subtaskSubmitBtn.disabled = true;
     try {
       hideDetailError();
@@ -2338,11 +2444,10 @@ function bindEvents() {
     }
   });
   window.addEventListener("storage", (event) => {
-    if (
-      event.key !== null &&
-      event.key !== "task_planner_jwt" &&
-      event.key !== "task_planner_ghpages_token"
-    ) {
+    const activeTokenKey = api.isDemoMode
+      ? "task_planner_ghpages_token"
+      : "task_planner_jwt";
+    if (event.key !== null && event.key !== activeTokenKey) {
       return;
     }
     const currentToken = api.getToken();

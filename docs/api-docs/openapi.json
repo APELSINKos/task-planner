@@ -3,12 +3,12 @@
   "info": {
     "title": "Планировщик задач API",
     "summary": "Клиент-серверный планировщик задач с JWT-аутентификацией и PostgreSQL 16",
-    "description": "REST API для веб-приложения «Планировщик задач»: регистрация и вход по Bearer JWT (HS256), персональные цветовые категории, задачи с приоритетами и сроками, подзадачи, поиск/фильтрация/сортировка/пагинация и сводная статистика.\n\nДля проверки защищённых маршрутов в Swagger UI выполните `POST /api/auth/register` или `POST /api/auth/login`, скопируйте `access_token` и нажмите **Authorize** в правом верхнем углу.",
+    "description": "REST API для веб-приложения «Планировщик задач»: регистрация, вход и выход по Bearer JWT (HS256), персональные цветовые категории, задачи с приоритетами и сроками, подзадачи, поиск/фильтрация/сортировка/пагинация и сводная статистика.\n\nДля проверки защищённых маршрутов в Swagger UI выполните `POST /api/auth/register` или `POST /api/auth/login`, скопируйте `access_token` и нажмите **Authorize** в правом верхнем углу.",
     "license": {
       "name": "MIT",
       "url": "https://opensource.org/licenses/MIT"
     },
-    "version": "1.2.0"
+    "version": "1.2.1"
   },
   "paths": {
     "/api/health": {
@@ -73,7 +73,17 @@
             }
           },
           "409": {
-            "description": "Конфликт уникальности (дубликат логина, email или категории)",
+            "description": "Пользователь с таким именем или email уже существует",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Слишком много попыток — повторите позже",
             "content": {
               "application/json": {
                 "schema": {
@@ -101,7 +111,7 @@
           "Аутентификация"
         ],
         "summary": "Вход по логину или email",
-        "description": "Проверяет пароль (bcrypt) по логину или email без учёта регистра (включая кириллицу) и выдаёт JWT.",
+        "description": "Проверяет пароль (bcrypt) по логину или email без учёта регистра на стороне БД и выдаёт JWT.",
         "operationId": "login_api_auth_login_post",
         "requestBody": {
           "content": {
@@ -134,6 +144,16 @@
               }
             }
           },
+          "429": {
+            "description": "Слишком много попыток — повторите позже",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -145,6 +165,36 @@
             }
           }
         }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "Аутентификация"
+        ],
+        "summary": "Выход и отзыв текущего JWT-токена",
+        "description": "Заносит `jti` текущего Bearer JWT-токена в список отозванных токенов на сервере.",
+        "operationId": "logout_api_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Отсутствует, повреждён, отозван или истёк Bearer JWT-токен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
       }
     },
     "/api/auth/me": {
@@ -167,7 +217,7 @@
             }
           },
           "401": {
-            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "description": "Отсутствует, повреждён, отозван или истёк Bearer JWT-токен",
             "content": {
               "application/json": {
                 "schema": {
@@ -208,7 +258,7 @@
             }
           },
           "401": {
-            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "description": "Отсутствует, повреждён, отозван или истёк Bearer JWT-токен",
             "content": {
               "application/json": {
                 "schema": {
@@ -253,7 +303,7 @@
             }
           },
           "401": {
-            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "description": "Отсутствует, повреждён, отозван или истёк Bearer JWT-токен",
             "content": {
               "application/json": {
                 "schema": {
@@ -263,7 +313,7 @@
             }
           },
           "409": {
-            "description": "Конфликт уникальности (дубликат логина, email или категории)",
+            "description": "Категория с таким названием уже существует",
             "content": {
               "application/json": {
                 "schema": {
@@ -295,8 +345,8 @@
         "tags": [
           "Категории"
         ],
-        "summary": "Обновление категории (PUT)",
-        "description": "Переименовывает категорию и/или меняет её HEX-цвет.",
+        "summary": "Полное обновление категории (PUT)",
+        "description": "Полностью обновляет название и HEX-цвет категории текущего пользователя.",
         "operationId": "update_category_api_categories__category_id__put",
         "security": [
           {
@@ -323,7 +373,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CategoryUpdate"
+                "$ref": "#/components/schemas/CategoryCreate"
               }
             }
           }
@@ -340,7 +390,7 @@
             }
           },
           "401": {
-            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "description": "Отсутствует, повреждён, отозван или истёк Bearer JWT-токен",
             "content": {
               "application/json": {
                 "schema": {
@@ -360,7 +410,7 @@
             }
           },
           "409": {
-            "description": "Конфликт уникальности (дубликат логина, email или категории)",
+            "description": "Категория с таким названием уже существует",
             "content": {
               "application/json": {
                 "schema": {
@@ -430,7 +480,7 @@
             }
           },
           "401": {
-            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "description": "Отсутствует, повреждён, отозван или истёк Bearer JWT-токен",
             "content": {
               "application/json": {
                 "schema": {
@@ -450,7 +500,7 @@
             }
           },
           "409": {
-            "description": "Конфликт уникальности (дубликат логина, email или категории)",
+            "description": "Категория с таким названием уже существует",
             "content": {
               "application/json": {
                 "schema": {
@@ -503,7 +553,7 @@
             "description": "Successful Response"
           },
           "401": {
-            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "description": "Отсутствует, повреждён, отозван или истёк Bearer JWT-токен",
             "content": {
               "application/json": {
                 "schema": {
@@ -541,8 +591,34 @@
           "Задачи"
         ],
         "summary": "Сводная статистика по задачам",
-        "description": "Рассчитывает счётчики задач (всего, в работе, выполнено, просрочено, приоритеты) одним SQL-запросом.",
+        "description": "Рассчитывает счётчики задач (всего, активные, выполненные, просроченные, приоритеты) одним SQL-запросом.",
         "operationId": "get_task_stats_api_tasks_stats_get",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "today",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Опциональная локальная дата клиента (ГГГГ-ММ-ДД) для точного расчёта просрочки",
+              "title": "Today"
+            },
+            "description": "Опциональная локальная дата клиента (ГГГГ-ММ-ДД) для точного расчёта просрочки"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -555,7 +631,7 @@
             }
           },
           "401": {
-            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "description": "Отсутствует, повреждён, отозван или истёк Bearer JWT-токен",
             "content": {
               "application/json": {
                 "schema": {
@@ -563,13 +639,18 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ]
+        }
       }
     },
     "/api/tasks": {
@@ -725,24 +806,37 @@
             "description": "Сортировка внутри активных/выполненных: `created_at`, `due_date` или `priority`"
           },
           {
-            "name": "limit",
+            "name": "today",
             "in": "query",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "type": "integer",
-                  "maximum": 200,
-                  "minimum": 1
+                  "type": "string",
+                  "format": "date"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Опциональный лимит записей (1–200) для постраничной загрузки",
+              "description": "Опциональная локальная дата клиента (ГГГГ-ММ-ДД) для точного расчёта просрочки",
+              "title": "Today"
+            },
+            "description": "Опциональная локальная дата клиента (ГГГГ-ММ-ДД) для точного расчёта просрочки"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "Лимит записей на страницу (по умолчанию 100, максимум 200)",
+              "default": 100,
               "title": "Limit"
             },
-            "description": "Опциональный лимит записей (1–200) для постраничной загрузки"
+            "description": "Лимит записей на страницу (по умолчанию 100, максимум 200)"
           },
           {
             "name": "offset",
@@ -775,7 +869,7 @@
             }
           },
           "401": {
-            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "description": "Отсутствует, повреждён, отозван или истёк Bearer JWT-токен",
             "content": {
               "application/json": {
                 "schema": {
@@ -830,7 +924,7 @@
             }
           },
           "401": {
-            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "description": "Отсутствует, повреждён, отозван или истёк Bearer JWT-токен",
             "content": {
               "application/json": {
                 "schema": {
@@ -888,6 +982,25 @@
               "title": "Task Id"
             },
             "description": "ID задачи текущего пользователя"
+          },
+          {
+            "name": "today",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Опциональная локальная дата клиента (ГГГГ-ММ-ДД) для точного расчёта просрочки",
+              "title": "Today"
+            },
+            "description": "Опциональная локальная дата клиента (ГГГГ-ММ-ДД) для точного расчёта просрочки"
           }
         ],
         "responses": {
@@ -902,7 +1015,7 @@
             }
           },
           "401": {
-            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "description": "Отсутствует, повреждён, отозван или истёк Bearer JWT-токен",
             "content": {
               "application/json": {
                 "schema": {
@@ -937,8 +1050,8 @@
         "tags": [
           "Задачи"
         ],
-        "summary": "Обновление задачи (PUT)",
-        "description": "Обновляет поля задачи, синхронизируя `status` и `is_completed`.",
+        "summary": "Полное обновление задачи (PUT)",
+        "description": "Полностью заменяет поля задачи, синхронизируя `status` и `is_completed`.",
         "operationId": "update_task_api_tasks__task_id__put",
         "security": [
           {
@@ -965,7 +1078,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TaskUpdate"
+                "$ref": "#/components/schemas/TaskPut"
               }
             }
           }
@@ -982,7 +1095,7 @@
             }
           },
           "401": {
-            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "description": "Отсутствует, повреждён, отозван или истёк Bearer JWT-токен",
             "content": {
               "application/json": {
                 "schema": {
@@ -1062,7 +1175,7 @@
             }
           },
           "401": {
-            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "description": "Отсутствует, повреждён, отозван или истёк Bearer JWT-токен",
             "content": {
               "application/json": {
                 "schema": {
@@ -1125,7 +1238,7 @@
             "description": "Successful Response"
           },
           "401": {
-            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "description": "Отсутствует, повреждён, отозван или истёк Bearer JWT-токен",
             "content": {
               "application/json": {
                 "schema": {
@@ -1197,7 +1310,7 @@
             }
           },
           "401": {
-            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "description": "Отсутствует, повреждён, отозван или истёк Bearer JWT-токен",
             "content": {
               "application/json": {
                 "schema": {
@@ -1279,7 +1392,7 @@
             }
           },
           "401": {
-            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "description": "Отсутствует, повреждён, отозван или истёк Bearer JWT-токен",
             "content": {
               "application/json": {
                 "schema": {
@@ -1351,7 +1464,7 @@
             }
           },
           "401": {
-            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "description": "Отсутствует, повреждён, отозван или истёк Bearer JWT-токен",
             "content": {
               "application/json": {
                 "schema": {
@@ -1416,7 +1529,7 @@
             "description": "Successful Response"
           },
           "401": {
-            "description": "Отсутствует, повреждён или истёк Bearer JWT-токен",
+            "description": "Отсутствует, повреждён, отозван или истёк Bearer JWT-токен",
             "content": {
               "application/json": {
                 "schema": {
@@ -1474,6 +1587,7 @@
             ]
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "name"
@@ -1544,6 +1658,7 @@
             ]
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "title": "CategoryUpdate"
       },
@@ -1602,7 +1717,7 @@
             "title": "Version",
             "description": "Версия API",
             "examples": [
-              "1.2.0"
+              "1.2.1"
             ]
           },
           "timestamp": {
@@ -1634,6 +1749,7 @@
             ]
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "title"
@@ -1747,6 +1863,11 @@
               "todo"
             ]
           },
+          "is_completed": {
+            "type": "boolean",
+            "title": "Is Completed",
+            "description": "Опциональный флаг выполнения (синхронизируется со status)"
+          },
           "category_id": {
             "anyOf": [
               {
@@ -1781,6 +1902,7 @@
             ]
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "title"
@@ -1929,6 +2051,109 @@
           "is_overdue"
         ],
         "title": "TaskOut"
+      },
+      "TaskPut": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title",
+            "description": "Название задачи",
+            "examples": [
+              "Подготовить демонстрацию Docker Compose"
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description",
+            "description": "Подробное описание задачи (опционально)",
+            "examples": [
+              "Проверить healthcheck всех контейнеров и Swagger UI /docs"
+            ]
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Priority",
+            "description": "Приоритет задачи: low, medium или high",
+            "default": "medium",
+            "examples": [
+              "high"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "todo",
+              "in_progress",
+              "done"
+            ],
+            "title": "Status",
+            "description": "Статус выполнения: todo, in_progress или done",
+            "default": "todo",
+            "examples": [
+              "todo"
+            ]
+          },
+          "is_completed": {
+            "type": "boolean",
+            "title": "Is Completed",
+            "description": "Опциональный флаг выполнения (синхронизируется со status)"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id",
+            "description": "ID категории текущего пользователя (или null)",
+            "examples": [
+              1
+            ]
+          },
+          "due_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due Date",
+            "description": "Срок выполнения в формате ГГГГ-ММ-ДД",
+            "examples": [
+              "2026-12-15"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "TaskPut",
+        "description": "Full replacement payload for PUT /api/tasks/{task_id} (requires title)."
       },
       "TaskStatsOut": {
         "properties": {
@@ -2079,6 +2304,7 @@
             "description": "Срок выполнения ГГГГ-ММ-ДД (передайте null для очистки)"
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "title": "TaskUpdate"
       },
@@ -2133,6 +2359,7 @@
             ]
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "login",
@@ -2209,12 +2436,13 @@
             "maxLength": 72,
             "minLength": 6,
             "title": "Password",
-            "description": "Пароль (от 6 символов, не более 72 байт в UTF-8 для bcrypt)",
+            "description": "Пароль (от 6 символов, не из одних пробелов, не более 72 байт в UTF-8 для bcrypt)",
             "examples": [
               "TaskUser2026!"
             ]
           }
         },
+        "additionalProperties": false,
         "type": "object",
         "required": [
           "username",
@@ -2273,7 +2501,7 @@
     },
     {
       "name": "Аутентификация",
-      "description": "Регистрация (создаёт 3 стартовые категории), вход по логину или email и профиль текущего пользователя по Bearer JWT (HS256)."
+      "description": "Регистрация (создаёт 3 стартовые категории), вход по логину или email, выход с отзывом JWT и профиль пользователя по Bearer JWT (HS256)."
     },
     {
       "name": "Категории",

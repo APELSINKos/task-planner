@@ -596,6 +596,7 @@
                     id="login-identifier"
                     name="login"
                     autocomplete="username"
+                    maxlength="120"
                     placeholder="demo_user или email"
                     required
                   >
@@ -609,6 +610,7 @@
                       id="login-password"
                       name="password"
                       autocomplete="current-password"
+                      maxlength="1024"
                       placeholder="Введите пароль"
                       required
                     >
@@ -973,6 +975,11 @@
 
             <!-- Task rows -->
             <ul class="task-rows" id="task-list" aria-label="Задачи пользователя"></ul>
+            <div class="tasks-pagination" id="tasks-pagination" hidden>
+              <button type="button" class="btn btn--secondary" id="btn-load-more">
+                Показать ещё задачи
+              </button>
+            </div>
           </div>
         </div>
       </div>

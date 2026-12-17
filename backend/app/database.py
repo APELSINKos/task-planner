@@ -18,6 +18,7 @@ def configure_sqlite_connection(dbapi_conn, _connection_record=None) -> None:
         "lower",
         1,
         lambda value: value.lower() if isinstance(value, str) else value,
+        deterministic=True,
     )
 
 

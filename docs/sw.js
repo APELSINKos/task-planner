@@ -1,6 +1,6 @@
 /* Lightweight PWA service worker: caches static shell and fonts, passes API traffic directly to network. */
 const CACHE_PREFIX = "task-planner-shell-";
-const CACHE_NAME = `${CACHE_PREFIX}v18`;
+const CACHE_NAME = `${CACHE_PREFIX}v19`;
 const SHELL_ASSETS = [
   "./",
   "./index.html",
@@ -15,6 +15,9 @@ const SHELL_ASSETS = [
   "./js/api.js",
   "./js/motion.js",
   "./js/app.js",
+  "./js/about.js",
+  "./js/api-docs.js",
+  "./js/swagger-page.js",
   "./manifest.webmanifest",
   "./icons/favicon.svg",
   "./icons/icon-192.png",
@@ -60,6 +63,7 @@ self.addEventListener("fetch", (event) => {
     isSameOrigin &&
     (url.pathname.startsWith("/api/") ||
       url.pathname === "/docs" ||
+      url.pathname.startsWith("/docs/") ||
       url.pathname === "/redoc" ||
       url.pathname === "/openapi.json")
   ) {

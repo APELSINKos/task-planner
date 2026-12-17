@@ -1066,8 +1066,8 @@ function _publicSubtask(sub) {
   return { ...publicSub };
 }
 
-function _hydrateTask(store, task) {
-  const today = _localIsoDate(0);
+function _hydrateTask(store, task, refToday = null) {
+  const today = refToday && _isValidIsoDateString(refToday) ? refToday : _localIsoDate(0);
   const category =
     store.categories.find((c) => c.id === task.category_id && c.user_id === task.user_id) || null;
   const {
@@ -1091,6 +1091,7 @@ function _hydrateTask(store, task) {
 
 const api = {
   isDemoMode: true,
+  lastTasksTotalCount: null,
 
   consumeRecoveryNotice() {
     const notice = _storageRecoveryNotice;
@@ -1132,11 +1133,14 @@ const api = {
     if (username.length < 3 || username.length > 50) {
       throw new ApiError("Имя пользователя должно содержать от 3 до 50 символов", 422);
     }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 120) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.includes("..") || email.length > 120) {
       throw new ApiError("Укажите корректный адрес электронной почты", 422);
     }
     if (password.length < 6) {
       throw new ApiError("Пароль должен содержать минимум 6 символов", 422);
+    }
+    if (!password.trim()) {
+      throw new ApiError("Пароль не может состоять только из пробелов", 422);
     }
     if (_utf8ByteLength(password) > 72) {
       throw new ApiError("Пароль превышает допустимую длину (72 байта в UTF-8)", 422);
@@ -1245,6 +1249,10 @@ const api = {
   async getMe() {
     const store = _loadStore();
     return _publicUser(_requireCurrentUser(store));
+  },
+
+  async logout() {
+    return null;
   },
 
   async getCategories() {
@@ -1362,12 +1370,15 @@ const api = {
     return null;
   },
 
-  async getStats() {
+  async getStats(today = null) {
+    if (today !== null && today !== undefined && !_isValidIsoDateString(today)) {
+      throw new ApiError("Укажите корректную дату today в формате ГГГГ-ММ-ДД", 422);
+    }
     const store = _loadStore();
     const user = _requireCurrentUser(store);
     const tasks = store.tasks
       .filter((t) => t.user_id === user.id)
-      .map((t) => _hydrateTask(store, t));
+      .map((t) => _hydrateTask(store, t, today));
     const completed = tasks.filter((t) => t.is_completed).length;
     return {
       total: tasks.length,
@@ -1381,11 +1392,14 @@ const api = {
   },
 
   async getTasks(params = {}) {
+    if (params.today !== undefined && params.today !== null && !_isValidIsoDateString(params.today)) {
+      throw new ApiError("Укажите корректную дату today в формате ГГГГ-ММ-ДД", 422);
+    }
     const store = _loadStore();
     const user = _requireCurrentUser(store);
     let tasks = store.tasks
       .filter((t) => t.user_id === user.id)
-      .map((t) => _hydrateTask(store, t));
+      .map((t) => _hydrateTask(store, t, params.today || null));
     if (params.completed !== undefined && params.completed !== null) {
       tasks = tasks.filter((t) => t.is_completed === params.completed);
     }
@@ -1425,22 +1439,24 @@ const api = {
       const createdDiff = b.created_at.localeCompare(a.created_at);
       return createdDiff !== 0 ? createdDiff : b.id - a.id;
     });
+    this.lastTasksTotalCount = tasks.length;
     const offset = Number.isInteger(params.offset) && params.offset > 0 ? params.offset : 0;
-    if (offset > 0) {
-      tasks = tasks.slice(offset);
-    }
-    if (Number.isInteger(params.limit) && params.limit > 0) {
-      tasks = tasks.slice(0, params.limit);
-    }
-    return tasks;
+    const limit =
+      Number.isInteger(params.limit) && params.limit > 0
+        ? Math.min(params.limit, 200)
+        : 100;
+    return tasks.slice(offset, offset + limit);
   },
 
-  async getTask(taskId) {
+  async getTask(taskId, today = null) {
+    if (today !== null && today !== undefined && !_isValidIsoDateString(today)) {
+      throw new ApiError("Укажите корректную дату today в формате ГГГГ-ММ-ДД", 422);
+    }
     const store = _loadStore();
     const user = _requireCurrentUser(store);
     const task = store.tasks.find((t) => t.id === taskId && t.user_id === user.id);
     if (!task) throw new ApiError("Задача не найдена", 404);
-    return _hydrateTask(store, task);
+    return _hydrateTask(store, task, today);
   },
 
   async createTask(data) {
@@ -1459,21 +1475,61 @@ const api = {
     if (description && description.length > 2000) {
       throw new ApiError("Описание задачи не должно превышать 2000 символов", 422);
     }
+    if (data.priority === null) {
+      throw new ApiError("Поле «Приоритет» не может быть null", 422);
+    }
+    if (data.status === null) {
+      throw new ApiError("Поле «Статус» не может быть null", 422);
+    }
+    if (data.is_completed === null) {
+      throw new ApiError("Поле «Флаг выполнения» не может быть null", 422);
+    }
     const priority = data.priority ?? "medium";
     if (!DEMO_VALID_PRIORITIES.has(priority)) {
       throw new ApiError("Приоритет должен быть low, medium или high", 422);
     }
-    const status = data.status ?? "todo";
+    const hasStatus = data.status !== undefined;
+    const hasCompleted = data.is_completed !== undefined && data.is_completed !== null;
+    if (hasCompleted && typeof data.is_completed !== "boolean") {
+      throw new ApiError("Поле «Флаг выполнения» должно быть логическим", 422);
+    }
+    let status = data.status ?? "todo";
     if (!DEMO_VALID_STATUSES.has(status)) {
       throw new ApiError("Статус должен быть todo, in_progress или done", 422);
     }
-    const dueDate = data.due_date || null;
+    let isCompleted = status === "done";
+    if (hasCompleted) {
+      if (hasStatus && (status === "done") !== data.is_completed) {
+        throw new ApiError("Поля status и is_completed противоречат друг другу", 422);
+      }
+      isCompleted = data.is_completed;
+      if (!hasStatus && data.is_completed) {
+        status = "done";
+      }
+    }
+    if (data.due_date !== undefined && data.due_date !== null && typeof data.due_date !== "string") {
+      throw new ApiError("Укажите корректную дату срока выполнения", 422);
+    }
+    const dueDate =
+      data.due_date === undefined || data.due_date === null || data.due_date === ""
+        ? null
+        : data.due_date;
     if (dueDate !== null && !_isValidIsoDateString(dueDate)) {
       throw new ApiError("Укажите корректную дату срока выполнения", 422);
     }
     const store = _loadStore();
     const user = _requireCurrentUser(store);
-    const categoryId = data.category_id || null;
+    let categoryId = null;
+    if (data.category_id !== undefined && data.category_id !== null) {
+      if (
+        typeof data.category_id !== "number" ||
+        !Number.isSafeInteger(data.category_id) ||
+        data.category_id < 1
+      ) {
+        throw new ApiError("Поле «Категория» должно быть положительным целым числом", 422);
+      }
+      categoryId = data.category_id;
+    }
     if (
       categoryId !== null &&
       !store.categories.some((c) => c.id === categoryId && c.user_id === user.id)
@@ -1490,7 +1546,7 @@ const api = {
       description,
       priority,
       status,
-      is_completed: status === "done",
+      is_completed: isCompleted,
       due_date: dueDate,
       created_at: nowIso,
       updated_at: nowIso,
@@ -1510,7 +1566,15 @@ const api = {
     const task = store.tasks.find((t) => t.id === taskId && t.user_id === user.id);
     if (!task) throw new ApiError("Задача не найдена", 404);
 
-    const nextDue = data.due_date !== undefined ? data.due_date || null : task.due_date;
+    if (data.due_date !== undefined && data.due_date !== null && typeof data.due_date !== "string") {
+      throw new ApiError("Укажите корректную дату срока выполнения", 422);
+    }
+    const nextDue =
+      data.due_date !== undefined
+        ? data.due_date === null || data.due_date === ""
+          ? null
+          : data.due_date
+        : task.due_date;
     if (nextDue !== null && !_isValidIsoDateString(nextDue)) {
       throw new ApiError("Укажите корректную дату срока выполнения", 422);
     }
@@ -1539,7 +1603,20 @@ const api = {
     if (nextDescription && nextDescription.length > 2000) {
       throw new ApiError("Описание задачи не должно превышать 2000 символов", 422);
     }
-    const nextCategoryId = data.category_id !== undefined ? data.category_id || null : task.category_id;
+    let nextCategoryId = task.category_id;
+    if (data.category_id !== undefined) {
+      if (data.category_id === null) {
+        nextCategoryId = null;
+      } else if (
+        typeof data.category_id === "number" &&
+        Number.isSafeInteger(data.category_id) &&
+        data.category_id >= 1
+      ) {
+        nextCategoryId = data.category_id;
+      } else {
+        throw new ApiError("Поле «Категория» должно быть положительным целым числом", 422);
+      }
+    }
     if (
       nextCategoryId !== null &&
       !store.categories.some((c) => c.id === nextCategoryId && c.user_id === user.id)

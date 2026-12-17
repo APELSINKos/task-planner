@@ -39,6 +39,8 @@ class ApiError extends Error {
 }
 
 const api = {
+  lastTasksTotalCount: null,
+
   getToken() {
     if (_memoryAuthoritative) {
       return _memoryToken;
@@ -65,7 +67,7 @@ const api = {
     const headers = { ...(options.headers || {}) };
     const token = this.getToken();
 
-    if (token) {
+    if (token && !headers["Authorization"]) {
       headers["Authorization"] = `Bearer ${token}`;
     }
     if (options.body !== undefined) {
@@ -74,6 +76,7 @@ const api = {
 
     let response;
     let timeoutTimer = null;
+    const timeoutMs = Number.isFinite(options.timeoutMs) ? options.timeoutMs : 15000;
     const controller =
       typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
         ? null
@@ -82,12 +85,12 @@ const api = {
           : null;
     const signal =
       typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
-        ? AbortSignal.timeout(15000)
+        ? AbortSignal.timeout(timeoutMs)
         : controller
           ? controller.signal
           : undefined;
     if (controller) {
-      timeoutTimer = setTimeout(() => controller.abort(), 15000);
+      timeoutTimer = setTimeout(() => controller.abort(), timeoutMs);
     }
     try {
       response = await fetch(`/api${path}`, {
@@ -95,6 +98,7 @@ const api = {
         headers,
         body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
         cache: "no-store",
+        keepalive: Boolean(options.keepalive),
         signal,
       });
     } catch (_networkErr) {
@@ -126,6 +130,10 @@ const api = {
       throw new ApiError(message, response.status);
     }
 
+    if (typeof options.onResponse === "function") {
+      options.onResponse(response);
+    }
+
     return payload;
   },
 
@@ -139,6 +147,17 @@ const api = {
 
   getMe() {
     return this.request("/auth/me");
+  },
+
+  logout(explicitToken = null) {
+    const token = explicitToken || this.getToken();
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    return this.request("/auth/logout", {
+      method: "POST",
+      headers,
+      timeoutMs: 2500,
+      keepalive: true,
+    });
   },
 
   getCategories() {
@@ -157,8 +176,9 @@ const api = {
     return this.request(`/categories/${categoryId}`, { method: "DELETE" });
   },
 
-  getStats() {
-    return this.request("/tasks/stats");
+  getStats(today = null) {
+    const qs = today ? `?today=${encodeURIComponent(today)}` : "";
+    return this.request(`/tasks/stats${qs}`);
   },
 
   getTasks(params = {}) {
@@ -184,6 +204,9 @@ const api = {
     if (params.sort) {
       query.set("sort", params.sort);
     }
+    if (params.today) {
+      query.set("today", params.today);
+    }
     if (params.limit !== undefined && params.limit !== null) {
       query.set("limit", String(params.limit));
     }
@@ -191,11 +214,18 @@ const api = {
       query.set("offset", String(params.offset));
     }
     const qs = query.toString();
-    return this.request(qs ? `/tasks?${qs}` : "/tasks");
+    return this.request(qs ? `/tasks?${qs}` : "/tasks", {
+      onResponse: (resp) => {
+        const headerVal = resp.headers.get("X-Total-Count");
+        const parsed = headerVal !== null ? Number(headerVal) : NaN;
+        this.lastTasksTotalCount = Number.isInteger(parsed) && parsed >= 0 ? parsed : null;
+      },
+    });
   },
 
-  getTask(taskId) {
-    return this.request(`/tasks/${taskId}`);
+  getTask(taskId, today = null) {
+    const qs = today ? `?today=${encodeURIComponent(today)}` : "";
+    return this.request(`/tasks/${taskId}${qs}`);
   },
 
   createTask(data) {
@@ -203,7 +233,7 @@ const api = {
   },
 
   updateTask(taskId, data) {
-    return this.request(`/tasks/${taskId}`, { method: "PUT", body: data });
+    return this.request(`/tasks/${taskId}`, { method: "PATCH", body: data });
   },
 
   toggleTask(taskId) {
