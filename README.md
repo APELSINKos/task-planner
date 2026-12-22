@@ -165,13 +165,13 @@ flowchart LR
 
 ### ER-диаграмма базы данных
 
-Схема управляется миграциями Alembic и включает 4 предметные таблицы в 3НФ (`users`, `categories`, `tasks`, `subtasks`) и служебную таблицу отзыва JWT (`revoked_tokens`), с внешними ключами, `CHECK`-ограничениями и функциональными индексами `lower()`:
+Схема управляется миграциями Alembic и включает 4 предметные таблицы (`users`, `categories`, `tasks`, `subtasks` — по принципам 3НФ с контролируемой денормализацией `tasks.is_completed`, синхронизированного со `status` через `CHECK`) и служебную таблицу отзыва JWT (`revoked_tokens`), с внешними ключами и функциональными индексами `lower()`:
 
 ```mermaid
 erDiagram
     users ||--o{ categories : "владеет"
     users ||--o{ tasks : "создаёт"
-    categories |o--o{ tasks : "классифицирует (SET NULL)"
+    categories |o..o{ tasks : "классифицирует (SET NULL)"
     tasks ||--o{ subtasks : "содержит (CASCADE)"
 
     users {
