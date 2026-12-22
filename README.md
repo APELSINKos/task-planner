@@ -155,17 +155,17 @@
 
 ```mermaid
 flowchart LR
-    U["Браузер пользователя"] -->|HTTP :8080 (127.0.0.1)| N["Nginx 1.27\nСтатика + /api/ + /docs"]
-    N -->|/api/*, /docs, /openapi.json| B["FastAPI (Python 3.12)\nREST API + JWT + SQLAlchemy 2"]
-    B -->|TCP :5432 (app-net)| D[("PostgreSQL 16\nТом pgdata")]
-    S["scripts/backup_db.* / restore_db.ps1"] -.->|pg_dump / psql| D
+    U["Браузер пользователя"] -->|"HTTP :8080 (127.0.0.1)"| N["Nginx 1.27<br/>Статика + /api/ + /docs"]
+    N -->|"/api/*, /docs, /openapi.json"| B["FastAPI (Python 3.12)<br/>REST API + JWT + SQLAlchemy 2"]
+    B -->|"TCP :5432 (app-net)"| D[("PostgreSQL 16<br/>Том pgdata")]
+    S["scripts/backup_db.* / restore_db.ps1"] -.->|"pg_dump / psql"| D
 ```
 
 Порты PostgreSQL (`5432`) и FastAPI (`8000`) закрыты от внешней сети и доступны только внутри мостовой сети `app-net`. Во внешнюю среду (на `127.0.0.1:8080`) открыт только контейнер Nginx.
 
 ### ER-диаграмма базы данных
 
-Схема включает 4 связанные таблицы с внешними ключами и ограничениями целостности (флаг `is_completed` синхронизирован со `status` для быстрой фильтрации и агрегации):
+Схема управляется миграциями Alembic и включает 4 предметные таблицы в 3НФ (`users`, `categories`, `tasks`, `subtasks`) и служебную таблицу отзыва JWT (`revoked_tokens`), с внешними ключами, `CHECK`-ограничениями и функциональными индексами `lower()`:
 
 ```mermaid
 erDiagram
@@ -210,6 +210,11 @@ erDiagram
         varchar(200) title
         boolean is_completed
         timestamptz created_at
+    }
+
+    revoked_tokens {
+        varchar(64) jti PK
+        timestamptz expires_at
     }
 ```
 
